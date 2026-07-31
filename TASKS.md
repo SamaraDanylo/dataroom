@@ -1,0 +1,72 @@
+# Tasks
+
+Rules
+
+- One commit per completed task, conventional commits.
+- `[ ]` in a heading = pending, `[x]` = done. Tick the box inside the task's own commit. This file plus `git log` is the full project state — no separate log.
+- `[P:n]` — may run in parallel with task n; file sets must not overlap.
+- Contracts (types, storage signatures, design tokens) are fixed in task 0 and never change afterwards.
+- Sync points require a human look at the running UI before proceeding.
+
+## [x] 0 — Setup (orchestrator, with human)
+
+- Scaffold: Vite + React + TS strict, Tailwind, shadcn init, TanStack Router + Query, Dexie, Vitest, ESLint + Prettier.
+- Wire DESIGN.md tokens as CSS variables, Sora via Fontsource, class-based dark mode, ThemeProvider with system preference + persisted toggle.
+- Create `src/lib/types.ts` (NodeRecord) and `src/lib/storage.ts` with full typed signatures throwing `NotImplemented`.
+- Commit: `chore: scaffold project, design tokens, storage contract`
+
+## [ ] 1 — Storage layer + unit tests [P:2] (implementer)
+
+Files: `src/lib/db.ts`, `src/lib/storage.ts`, `src/lib/storage.test.ts`
+
+- Dexie schema: `nodes` (indexes `parentId`, `[parentId+name]`), `blobs`.
+- Implement the full contract from CLAUDE.md. Cascade delete in a single transaction; upload collision suffix ` (1)`, ` (2)`, …; rename rejects duplicates (case-insensitive); name validation (empty/whitespace).
+- 10–15 Vitest cases: CRUD; cascade leaves no orphan nodes or blobs; duplicates blocked within a folder and allowed across folders; rename into a taken name; invalid names; suffix increments correctly.
+
+## [ ] 2 — App shell + routing [P:1] (implementer)
+
+Files: `src/routes/*`, `src/components/layout/*`, `src/lib/queries.ts`
+
+- Routes: `/` (root) and `/folder/$folderId`; unknown id shows a not-found state with a link to root.
+- Glass sticky header with app name and theme toggle; breadcrumbs from `getPath` (collapse on mobile).
+- TanStack Query hooks over the storage contract (written against signatures, so parallel with task 1 is safe).
+- Content area placeholder awaiting task 3.
+
+### Sync point A — merge 1+2, human pass, commit
+
+## [ ] 3 — Folder contents + CRUD dialogs [P:4] (implementer)
+
+Files: `src/components/nodes/*`
+
+- Contents view: table (name, type, modified, size) on desktop, list rows on mobile; mono for size/date.
+- Click folder navigates; click file opens viewer (route exists after task 4; until merged, wire the intent behind a single handler).
+- Create-folder dialog with validation; row overflow menu: rename dialog, delete with confirm — folder delete warns it removes nested content.
+- Empty folder state with create/upload actions; toasts for create/rename/delete.
+
+## [ ] 4 — Upload + PDF viewer [P:3] (implementer)
+
+Files: `src/components/upload/*`, `src/components/viewer/*`
+
+- Upload button + drag-and-drop onto the page; PDF-only validation and a size limit, both with human-readable errors; progress/loading state while reading.
+- Viewer: overlay route, iframe over `URL.createObjectURL`, revoke on close; mobile fallback: download / open in new tab.
+
+### Sync point B — merge 3+4, full human pass, commit
+
+## [ ] 5 — Polish pass (orchestrator + human)
+
+- Run the ux-review skill checklist on every screen; fix findings.
+- Skeletons, focus-visible states, long-name truncation, 375px pass, both themes, F5 on a deep folder.
+- Remove or finish anything visible but unimplemented.
+
+## [ ] 6 — Playwright smoke (implementer) — cut first if out of time
+
+Files: `e2e/*`
+
+- Scenario 1: create folder, open it, upload a PDF, see it in the viewer.
+- Scenario 2: rename a file, name updates in the listing.
+- Scenario 3: delete a folder with nested content via confirm; contents are gone.
+
+## [ ] 7 — README + deploy (orchestrator + human)
+
+- README.md exists from day one and describes the plan; this task turns it into a statement of fact. Verify every claim against the actual code (edge-case table, test coverage, commands), rewrite anything that drifted, remove anything not shipped.
+- Deploy to Vercel, verify the hosted URL end to end, replace the placeholder in the README.
