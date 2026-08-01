@@ -21,6 +21,23 @@ export function useOpenFile() {
   };
 }
 
+// Shared "activate this node" logic (navigate into a folder, open a file in
+// the viewer) so NodeRow's own clickable region and any extra click target
+// layered on top of it in a specific listing (e.g. the search result
+// locator line) resolve to the exact same action instead of two hand-kept
+// copies drifting apart.
+export function useActivateNode() {
+  const navigate = useNavigate();
+  const openFile = useOpenFile();
+  return (node: NodeRecord) => {
+    if (node.type === 'folder') {
+      void navigate({ to: '/folder/$folderId', params: { folderId: node.id } });
+    } else {
+      openFile(node);
+    }
+  };
+}
+
 // Shared anchor-click mechanics for triggering a browser download from an
 // object URL. Callers own the URL's create/revoke lifecycle themselves,
 // since that differs by context (the viewer keeps one alive for the iframe;

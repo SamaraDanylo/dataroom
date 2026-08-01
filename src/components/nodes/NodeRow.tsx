@@ -1,8 +1,7 @@
-import { useNavigate } from '@tanstack/react-router';
 import { File, Folder } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 
-import { useOpenFile } from '@/components/nodes/file-actions';
+import { useActivateNode } from '@/components/nodes/file-actions';
 import { formatFileSize, formatModifiedDate } from '@/components/nodes/format';
 import { NodeRowMenu } from '@/components/nodes/NodeRowMenu';
 import { cn } from '@/lib/utils';
@@ -10,24 +9,30 @@ import type { NodeRecord } from '@/lib/types';
 
 interface NodeRowProps {
   node: NodeRecord;
+  // False when an ancestor (the search result row) owns the hover/active
+  // background for a group that extends past this component's own markup
+  // (it also renders a locator line below). NodeRow keeps painting its own
+  // background whenever it is the whole row, which is the common case.
+  ownsSurface?: boolean;
+  // Lets an ancestor mirror the row action menu's open state so it can keep
+  // its own background in sync with NodeRow's "active" (menu open) state.
+  onMenuOpenChange?: (open: boolean) => void;
 }
 
-export function NodeRow({ node }: NodeRowProps) {
-  const navigate = useNavigate();
-  const openFile = useOpenFile();
-  const [menuOpen, setMenuOpen] = useState(false);
+export function NodeRow({ node, ownsSurface = true, onMenuOpenChange }: NodeRowProps) {
+  const activateNode = useActivateNode();
+  const [menuOpen, setMenuOpenState] = useState(false);
   const isFolder = node.type === 'folder';
   const Icon = isFolder ? Folder : File;
   const modified = formatModifiedDate(node.updatedAt);
   const size = !isFolder && typeof node.size === 'number' ? formatFileSize(node.size) : null;
 
-  const activate = () => {
-    if (isFolder) {
-      void navigate({ to: '/folder/$folderId', params: { folderId: node.id } });
-    } else {
-      openFile(node);
-    }
+  const setMenuOpen = (open: boolean) => {
+    setMenuOpenState(open);
+    onMenuOpenChange?.(open);
   };
+
+  const activate = () => activateNode(node);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Ignore key events bubbling up from a focused descendant (e.g. the
@@ -44,8 +49,12 @@ export function NodeRow({ node }: NodeRowProps) {
     <div
       data-active={menuOpen || undefined}
       className={cn(
-        'flex items-start gap-3 border-l-2 border-l-transparent px-4 py-3 transition-colors md:items-center md:gap-4 md:py-0 md:min-h-12',
-        menuOpen ? 'border-l-primary bg-accent' : 'hover:bg-muted',
+        'flex items-start gap-3 px-4 py-3 md:items-center md:gap-4 md:py-0 md:min-h-12',
+        ownsSurface &&
+          cn(
+            'border-l-2 border-l-transparent transition-colors',
+            menuOpen ? 'border-l-primary bg-accent' : 'hover:bg-muted',
+          ),
       )}
     >
       {/* Clickable name/navigation region — a sibling of NodeRowMenu below,

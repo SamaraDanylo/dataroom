@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import {
   createFolder,
@@ -117,4 +118,36 @@ export function useSearchNodes(query: string) {
     queryFn: () => searchNodes(trimmed),
     enabled: trimmed.length > 0,
   });
+}
+
+// Below ~100ms a loading indicator reads as a glitch rather than a signal;
+// above ~150ms the wait starts to read as slow. This sits at the low end of
+// that range: a query against IndexedDB normally settles well inside it, so
+// the skeleton never mounts and there is nothing to flash. A query that is
+// still pending past the delay shows the skeleton exactly as before, so a
+// genuinely slow load is never hidden.
+const LOADING_DISPLAY_DELAY_MS = 150;
+
+export function useDelayedLoading(isLoading: boolean, delayMs = LOADING_DISPLAY_DELAY_MS): boolean {
+  const [showLoading, setShowLoading] = useState(false);
+  // Tracks the previous isLoading so a transition back to "not loading" can
+  // reset showLoading synchronously during render (React's documented
+  // pattern for adjusting state on a prop change), rather than as a
+  // setState call inside the effect body below.
+  const [prevIsLoading, setPrevIsLoading] = useState(isLoading);
+
+  if (isLoading !== prevIsLoading) {
+    setPrevIsLoading(isLoading);
+    if (!isLoading) {
+      setShowLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isLoading) return;
+    const timeoutId = setTimeout(() => setShowLoading(true), delayMs);
+    return () => clearTimeout(timeoutId);
+  }, [isLoading, delayMs]);
+
+  return showLoading;
 }

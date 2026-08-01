@@ -6,7 +6,7 @@ import { UploadButton } from '@/components/upload/UploadButton';
 import { ErrorState } from '@/components/layout/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useChildren } from '@/lib/queries';
+import { useChildren, useDelayedLoading } from '@/lib/queries';
 import type { NodeRecord } from '@/lib/types';
 
 interface NodeListProps {
@@ -17,9 +17,10 @@ const headerCellClasses = 'text-sm font-medium text-muted-foreground md:text-bas
 
 export function NodeList({ parentId }: NodeListProps) {
   const { data, isLoading, isError, error, refetch, isFetching } = useChildren(parentId);
+  const showSkeleton = useDelayedLoading(isLoading);
 
   if (isLoading) {
-    return <NodeListSkeleton />;
+    return showSkeleton ? <NodeListSkeleton /> : null;
   }
 
   if (isError) {

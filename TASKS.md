@@ -147,3 +147,27 @@ Files: `src/lib/storage.ts` (one addition), `src/lib/storage.test.ts`, `src/comp
 - Results replace the folder listing, reusing the existing row components, each row additionally showing its parent path so a result is locatable. Folder rows navigate; file rows open the viewer.
 - The query lives in the URL as a search param, so results are shareable and survive a reload. Clearing it returns to the current folder view.
 - A no-matches empty state, distinct in wording from the empty-folder state.
+
+## [x] 9 — Pre-deploy fixes (implementer)
+
+Found by the human reviewing the running UI before deploy.
+
+- The breadcrumb up-one-level button is hidden at the data room root, not
+  rendered disabled. This reverses the task 5 decision: keeping a permanently
+  dead control on the root screen reads as broken rather than as stable
+  chrome, and root is where a first-time visitor lands. Below root it behaves
+  exactly as it does now.
+- Rows flash sage-green while navigating between folders. `skeleton.tsx` uses
+  `bg-accent`, and `--accent` is the sage selection surface, so every loading
+  skeleton pulses in the brand accent. DESIGN.md is explicit that accent is the
+  selection/hover surface, not a general-purpose one. Confirm this is the whole
+  cause before fixing — a skeleton that appears and vanishes within a frame is
+  its own problem even in the right colour.
+- Search result rows: hover highlights only the `NodeRow` portion and the
+  locator line beneath it is neither highlighted nor clickable, because
+  `SearchResultRow` renders the two as siblings and `NodeRow` owns both the
+  hover surface and the click target. The whole result row must hover and
+  activate as one unit — without folding the locator line back into the row's
+  accessible name, which is why it was placed outside to begin with. Check the
+  hover token too: DESIGN.md gives `muted` for hover in both contexts, and
+  `accent` with a primary left border is the selected state, not hover.

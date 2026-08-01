@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight, Folder, FolderOpen, House } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { useChildren } from '@/lib/queries';
+import { useChildren, useDelayedLoading } from '@/lib/queries';
 import type { NodeRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -83,16 +83,17 @@ function FolderChildren({
   onNavigate,
 }: FolderChildrenProps) {
   const childrenQuery = useChildren(parentId);
+  const showSkeleton = useDelayedLoading(childrenQuery.isLoading);
 
   if (childrenQuery.isLoading) {
-    return (
+    return showSkeleton ? (
       <div
         className="flex flex-col gap-1 py-1 pr-2"
         style={{ paddingLeft: rowIndent + depth * rowIndentStep }}
       >
         <Skeleton className="h-6 w-3/4" />
       </div>
-    );
+    ) : null;
   }
 
   // A failed lookup degrades to "no subfolders here" instead of surfacing a

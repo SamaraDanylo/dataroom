@@ -39,17 +39,7 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm md:text-base">
-      {atRoot ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="-ml-1.5 size-10 shrink-0 md:size-9"
-          disabled
-          aria-label="Up one level"
-        >
-          <ArrowUp className="size-4 md:size-5" strokeWidth={1.75} />
-        </Button>
-      ) : (
+      {!atRoot && (
         <Button variant="ghost" size="icon" className="-ml-1.5 size-10 shrink-0 md:size-9" asChild>
           {parent ? (
             <Link to="/folder/$folderId" params={{ folderId: parent.id }} aria-label="Up one level">

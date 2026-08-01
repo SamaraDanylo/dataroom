@@ -3,7 +3,7 @@ import { SearchX } from 'lucide-react';
 import { ErrorState } from '@/components/layout/ErrorState';
 import { SearchResultRow } from '@/components/search/SearchResultRow';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSearchNodes } from '@/lib/queries';
+import { useDelayedLoading, useSearchNodes } from '@/lib/queries';
 
 interface SearchResultsProps {
   // Trimmed, non-blank query — FolderPage only renders this component once
@@ -13,9 +13,10 @@ interface SearchResultsProps {
 
 export function SearchResults({ query }: SearchResultsProps) {
   const { data, isLoading, isError, error, refetch, isFetching } = useSearchNodes(query);
+  const showSkeleton = useDelayedLoading(isLoading);
 
   if (isLoading) {
-    return <SearchResultsSkeleton />;
+    return showSkeleton ? <SearchResultsSkeleton /> : null;
   }
 
   if (isError) {

@@ -7,7 +7,7 @@ import { FolderToolbar } from '@/components/nodes/FolderToolbar';
 import { NodeList } from '@/components/nodes/NodeList';
 import { SearchResults } from '@/components/search/SearchResults';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNode, usePath } from '@/lib/queries';
+import { useDelayedLoading, useNode, usePath } from '@/lib/queries';
 import type { NodeRecord } from '@/lib/types';
 
 interface FolderPageProps {
@@ -40,9 +40,10 @@ export function FolderPage({ folderId, query }: FolderPageProps) {
 function ExistingFolderPage({ folderId, query }: { folderId: string; query: string | null }) {
   const nodeQuery = useNode(folderId);
   const pathQuery = usePath(folderId);
+  const showSkeleton = useDelayedLoading(nodeQuery.isLoading);
 
   if (nodeQuery.isLoading) {
-    return (
+    return showSkeleton ? (
       <PageContainer>
         <Skeleton className="h-5 w-48" />
         <div className="mt-6 space-y-2">
@@ -50,7 +51,7 @@ function ExistingFolderPage({ folderId, query }: { folderId: string; query: stri
           <Skeleton className="h-12 w-full" />
         </div>
       </PageContainer>
-    );
+    ) : null;
   }
 
   if (nodeQuery.isError) {
