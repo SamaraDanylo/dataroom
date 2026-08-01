@@ -90,6 +90,17 @@ A left sidebar holds the folder tree. It is navigation only — the tree is its 
 - It must remain a DOM descendant of the sheet content so the focus trap and Escape handling still cover it; only its position is outside. The panel therefore must not clip overflow — scrolling belongs to an inner container, never the panel itself.
 - This placement assumes the fixed `w-64` drawer. A full-width drawer would leave it nowhere to sit, so the width and this offset change together or not at all.
 
+## Header
+
+Left to right: the app logo and title, a divider, the sidebar toggle (mobile only), then search, then the theme toggle pushed to the right edge. The logo comes first and the toggle second, separated by the divider — flush against each other they read as one control rather than two. The divider belongs to the toggle: when the toggle is hidden from `md:` up, the divider goes with it. A separator with a control on only one side is a bug, the same rule the breadcrumbs follow.
+
+Search sits between the navigation controls and the theme toggle.
+
+- From `md:`: a persistent input, `rounded-lg`, lucide `Search` at 20px stroke 1.75 inside the leading edge. It takes the free space between the toggle and the theme control rather than a fixed width, and caps at a comfortable reading measure instead of stretching across a wide viewport.
+- Below `md:`: a `Search` icon button at `size-10`. Tapping it expands the field across the header, temporarily displacing the logo and title; a control to collapse back is always visible while expanded. There is no state where the field is open and cannot be closed.
+- A clear control (lucide `X`, 16px, stroke 1.75) appears inside the field only when there is a query. It never occupies space while the field is empty.
+- The field is a real input at every width — never a button that opens a search dialog.
+
 ## Responsive (mobile-first)
 
 - Base layout targets 375px; widen with `md:` / `lg:`.

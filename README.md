@@ -26,15 +26,25 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 
 ## Design decisions
 
-**Flat node model over a nested tree.** Every folder and file is a row in a single `nodes` table holding a `parentId`; hierarchy is derived, not stored. This makes the frequent operations trivial and index-backed — listing a folder is one query on the `parentId` index and rename touches one row. Duplicate-name checks deliberately do not use a compound `[parentId+name]` index: uniqueness is case-insensitive, and an exact-match index cannot answer a case-insensitive lookup, so the check compares the folder's siblings in memory (folders hold human-scale file counts, so this is one indexed fetch plus a linear scan). The trade-off is that cascade delete needs explicit descendant collection; that logic lives in one function, runs in a single transaction, and is covered by unit tests that assert no orphaned nodes or blobs remain. A nested-document model would give cascade delete for free but make every other operation a recursive search and turn each small change into a rewrite of the whole tree.
+- **Flat node model over a nested tree.** Every folder and file is one row in a `nodes` table holding a `parentId`; hierarchy is derived, not stored.
+  - _Why:_ the frequent operations stay cheap and index-backed — listing a folder is one query on the `parentId` index, rename touches one row.
+  - _Cost:_ cascade delete has to collect descendants explicitly. That lives in one function, runs in a single transaction, and is unit-tested for orphaned nodes and blobs.
+  - _Alternative rejected:_ a nested document gives cascade delete for free, but turns every other operation into a recursive search and every small edit into a rewrite of the whole tree.
 
-**Metadata separated from binary data.** PDF bytes live in a `blobs` table keyed from the node record, so folder listings never load file contents. This mirrors how a production system splits a database from object storage, which keeps the mock honest: swapping IndexedDB for a real API and blob store changes the storage module, not the UI.
+- **No `[parentId+name]` compound index.** Duplicate-name checks compare siblings in memory instead.
+  - _Why:_ uniqueness is case-insensitive, and an exact-match index cannot answer a case-insensitive lookup. One indexed fetch plus a linear scan over human-scale folder contents.
 
-**IndexedDB as the mock backend, behind a contract.** The UI never touches Dexie directly — all access goes through a typed storage module wrapped in TanStack Query hooks. State survives reloads, and the app behaves like a real client-server app (loading states, invalidation) rather than an in-memory demo.
+- **Metadata separated from binary data.** PDF bytes live in a `blobs` table keyed from the node record.
+  - _Why:_ folder listings never load file contents, and it mirrors how production splits a database from object storage — swapping in a real API and blob store changes the storage module, not the UI.
 
-**Folder id in the URL.** The current folder is a route param, so browser back/forward, refresh in a deep folder, and shareable links all work — for a data room, sending someone a link to a folder is the core use case, not a nice-to-have.
+- **IndexedDB as the mock backend, behind a contract.** The UI never touches Dexie directly; all access goes through a typed storage module wrapped in TanStack Query hooks.
+  - _Why:_ state survives reloads and the app behaves like a real client-server app — loading states, invalidation — rather than an in-memory demo.
 
-**Name collisions handled per context.** Uploading a duplicate auto-suffixes the name (`report (1).pdf`), matching file-manager conventions; renaming into a taken name is rejected with a message, since that is an explicit user choice. Uniqueness is case-insensitive within a folder, and the same name is allowed in different folders.
+- **Folder id in the URL.** The current folder is a route param.
+  - _Why:_ back/forward, refresh in a deep folder and shareable links all work. For a data room, sending someone a link to a folder is the core use case, not a nice-to-have.
+
+- **Name collisions handled per context.** Uploading a duplicate auto-suffixes (`report (1).pdf`); renaming into a taken name is rejected with a message.
+  - _Why:_ an upload is a bulk action where a suffix matches file-manager convention, while a rename is an explicit choice that deserves an explicit error. Uniqueness is case-insensitive within a folder; the same name is fine in different folders.
 
 ## Edge cases
 
@@ -61,12 +71,13 @@ The project is built AI-centric with a deliberate structure rather than ad-hoc p
 
 - An orchestrator session owns architecture and sequencing. All load-bearing decisions — data model, storage contract, design tokens, task decomposition — were made and frozen before any implementation, and live in [CLAUDE.md](CLAUDE.md), [DESIGN.md](DESIGN.md) and [TASKS.md](TASKS.md).
 - Implementation is delegated to an [implementer subagent](.claude/agents/implementer.md) that works against fixed contracts in an isolated context; verification runs through a [reviewer subagent](.claude/agents/reviewer.md) checking tests, contract compliance, and conventions.
+- The subagents run a lighter model than the orchestrator — Sonnet against Opus, set in each agent's front matter. Architecture and review judgement are where the stronger model earns its cost; scoped implementation against a fixed contract does not, and the split keeps token usage proportionate to the decision being made.
 - Two skills back the process: a custom [ux-review checklist](.claude/skills/ux-review/SKILL.md) enforcing states, keyboard behavior, and responsive checks, and Anthropic's public frontend-design skill for visual consistency.
 - Progress is tracked as checkboxes in TASKS.md with one commit per task, so the git history doubles as the project log.
 
 The original assignment is kept verbatim in [Requirements.md](Requirements.md) as the source of truth for scope.
 
-## What I would do next
+## Possible improvements
 
 - Move and drag-and-drop for nodes (the flat model makes it a single `parentId` update plus a cycle check)
 - Real backend: the storage contract maps directly onto a REST API with database metadata and blob storage

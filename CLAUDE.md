@@ -54,7 +54,10 @@ listChildren(parentId: string | null): Promise<NodeRecord[]>
 getNode(id: string): Promise<NodeRecord | undefined>
 getPath(id: string): Promise<NodeRecord[]>                             // root-first chain, for breadcrumbs
 getFileBlob(blobId: string): Promise<Blob | undefined>
+searchNodes(query: string): Promise<NodeRecord[]>                      // name match, case-insensitive, substring, whole data room
 ```
+
+`searchNodes` was added for task 8 and is the one approved addition to this contract. It is an in-memory filter over all nodes — no new indexes. IndexedDB cannot index `null`, so root-level rows carry a `'__root__'` sentinel in `parentId` on disk; a full-table scan bypasses the usual read boundary, so `searchNodes` must translate it back to `null` like every other read. The sentinel never leaves the storage module.
 
 UI never talks to Dexie directly — only through this module, wrapped in TanStack Query hooks.
 

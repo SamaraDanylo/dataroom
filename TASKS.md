@@ -49,6 +49,7 @@ Files: `src/routes/*`, `src/components/layout/*`, `src/lib/queries.ts`
 ## [x] 2b — Sidebar folder tree (implementer)
 
 Files: `src/components/layout/Sidebar*.tsx`, `src/routes/__root.tsx`, `src/components/ui/sheet.tsx` (shadcn add)
+
 - Left sidebar per the DESIGN.md Sidebar section: root "Data Room" row plus nested folders, expandable, current folder highlighted and in sync with the URL, click navigates.
 - Tree data comes from the existing contract: one `useChildren` query per rendered folder (cached by TanStack Query, filtered to folders), ancestors expanded via `usePath`. No new storage functions — task 3's mutations already invalidate `['children', parentId]`, which keeps the tree fresh for free.
 - Visible from `md:` up; below that, a header toggle opens it as a drawer.
@@ -133,3 +134,16 @@ Deploy is deferred at the human's request. It needs a Vercel login, which is a
 credential step the orchestrator cannot perform. When it happens: verify the
 hosted URL end to end (deep link, refresh, upload, viewer) and replace the
 `Hosted:` placeholder in README.md.
+
+## [ ] 8 — Search (implementer)
+
+Bonus scope from Requirements.md ("search and filtering ... based on contents or file names"). File and folder names only — no content search. That is a deliberate limit, not an omission, and the README says so.
+
+Files: `src/lib/storage.ts` (one addition), `src/lib/storage.test.ts`, `src/components/search/*`, `src/components/layout/AppHeader.tsx`, the route carrying the query param.
+
+- `searchNodes(query: string): Promise<NodeRecord[]>` — the one approved addition to the storage contract, now in CLAUDE.md. Case-insensitive substring match on name, scoped to the whole data room. In-memory filter over all nodes; no new indexes.
+- Unit tests: case-insensitive match, partial match anywhere in the name, no results, folders and files both returned, and that the `'__root__'` sentinel never leaks into a result's `parentId`. A full-table scan bypasses the read boundary where that translation normally happens, so this is a real risk, not a formality.
+- Header input per the DESIGN.md Header section: persistent from `md:`, collapsing to an icon that expands below it. Debounced, clearable.
+- Results replace the folder listing, reusing the existing row components, each row additionally showing its parent path so a result is locatable. Folder rows navigate; file rows open the viewer.
+- The query lives in the URL as a search param, so results are shareable and survive a reload. Clearing it returns to the current folder view.
+- A no-matches empty state, distinct in wording from the empty-folder state.
