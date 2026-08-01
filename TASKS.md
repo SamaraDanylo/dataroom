@@ -19,6 +19,7 @@ Findings from completed tasks that later tasks must respect. Not a backlog — t
 - TanStack Query v5 throws when a `queryFn` resolves `undefined`. Hooks over storage functions that can return undefined (`getNode`, `getFileBlob`) coerce it to `null`. Keep that pattern rather than changing the storage contract.
 - `storage.test.ts` runs under `// @vitest-environment node`: jsdom's `structuredClone` cannot clone `Blob`/`File` (jsdom#3363), which breaks every Dexie blob test. New storage tests belong in that file or must repeat the pragma.
 - The dev browser's IndexedDB holds demo folders seeded while verifying the sidebar (Financials, Contracts with nested Signed/Drafts). Clear it before the task 5 polish pass so empty states are exercised honestly.
+- `src/components/ui/button.tsx` uses `rounded-md` (6px) for every variant, but DESIGN.md gives primary action buttons and chips `rounded-full`. Found during task 3 review; deferred to task 5 because the file dates from task 2 and the change restyles every button in the shell. Fixing it means deciding per variant — primary pill, outline/ghost stay at the 8px control radius — so it wants the human's eye at the polish pass.
 
 ## [x] 0 — Setup (orchestrator, with human)
 
@@ -60,7 +61,7 @@ exception, the two active-state geometries, the lifted light `--accent`
 (`#EDF2EF` had 1.04:1 against the sidebar surface and was effectively
 invisible), and the drawer close button placed outside the panel.
 
-## [ ] 3 — Folder contents + CRUD dialogs [P:4] (implementer)
+## [x] 3 — Folder contents + CRUD dialogs [P:4] (implementer)
 
 Files: `src/components/nodes/*`
 

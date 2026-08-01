@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { ErrorState } from '@/components/layout/ErrorState';
-import { FolderContents } from '@/components/layout/FolderContents';
 import { NotFoundState } from '@/components/layout/NotFoundState';
+import { FolderToolbar } from '@/components/nodes/FolderToolbar';
+import { NodeList } from '@/components/nodes/NodeList';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNode, usePath } from '@/lib/queries';
 import type { NodeRecord } from '@/lib/types';
@@ -17,9 +18,9 @@ export function FolderPage({ folderId }: FolderPageProps) {
   if (folderId === null) {
     return (
       <PageContainer>
-        <Breadcrumbs path={[]} />
+        <PageToolbar path={[]} parentId={null} />
         <div className="mt-6">
-          <FolderContents parentId={null} />
+          <NodeList parentId={null} />
         </div>
       </PageContainer>
     );
@@ -74,11 +75,20 @@ function ExistingFolderPage({ folderId }: { folderId: string }) {
 
   return (
     <PageContainer>
-      <Breadcrumbs path={path} />
+      <PageToolbar path={path} parentId={folderId} />
       <div className="mt-6">
-        <FolderContents parentId={folderId} />
+        <NodeList parentId={folderId} />
       </div>
     </PageContainer>
+  );
+}
+
+function PageToolbar({ path, parentId }: { path: NodeRecord[]; parentId: string | null }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Breadcrumbs path={path} />
+      <FolderToolbar parentId={parentId} />
+    </div>
   );
 }
 
