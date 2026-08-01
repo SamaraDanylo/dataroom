@@ -53,6 +53,7 @@ export function NodeRow({ node }: NodeRowProps) {
       <div
         role="button"
         tabIndex={0}
+        aria-label={`Open ${isFolder ? 'folder' : 'file'} ${node.name}`}
         onClick={activate}
         onKeyDown={handleKeyDown}
         className={cn(

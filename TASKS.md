@@ -104,7 +104,7 @@ Findings from the sync point B human pass, plus the deferred items above.
 - Skeletons, focus-visible states, long-name truncation, 375px pass, both themes, F5 on a deep folder.
 - Remove or finish anything visible but unimplemented.
 
-## [ ] 6 — Playwright smoke (implementer) — cut first if out of time
+## [x] 6 — Playwright smoke (implementer) — cut first if out of time
 
 Files: `e2e/*`
 

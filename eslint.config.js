@@ -32,5 +32,18 @@ export default tseslint.config(
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    // Playwright config and specs run under Node, not the browser. The
+    // react-hooks rules also misfire on Playwright's `use` fixture callback
+    // (its name collides with the React Hook naming convention), so disable
+    // them here — this directory has no React code to check.
+    files: ['playwright.config.ts', 'e2e/**/*.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+    },
+  },
   prettier,
 );
