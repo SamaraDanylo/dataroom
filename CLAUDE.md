@@ -38,7 +38,7 @@ export interface NodeRecord {
 }
 ```
 
-Dexie tables: `nodes` (indexes: `parentId`, `[parentId+name]`) and `blobs` (`{ id, data: Blob }`).
+Dexie tables: `nodes` (index: `parentId`) and `blobs` (`{ id, data: Blob }`). No `[parentId+name]` compound index — uniqueness is case-insensitive, which an exact-match index cannot answer; sibling names are compared in memory (decision confirmed by the human at task 1 review).
 
 Name uniqueness: enforced per `(parentId, name)`, case-insensitive comparison, original casing preserved for display.
 
@@ -88,6 +88,7 @@ Styling
 ## Workflow
 
 - The orchestrator owns architecture and task sequencing per TASKS.md; it delegates implementation to the `implementer` subagent and verification to the `reviewer` subagent.
+- The orchestrator does not implement UI changes inline — all implementation goes to the implementer subagent.
 - At most 2 subagents in parallel, and only on tasks whose file sets do not overlap.
 - Subagents never change contracts (types, storage signatures, design tokens). A blocked contract is a report to the orchestrator, not a workaround.
 - The human reviews the running UI at each sync point in TASKS.md before the next tasks start.

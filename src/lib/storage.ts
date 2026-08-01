@@ -1,42 +1,196 @@
+import { nanoid } from 'nanoid';
+import { db, type DbNodeRecord } from './db';
 import type { NodeRecord } from './types';
 
 // Contract fixed in CLAUDE.md. Implemented in task 1; signatures never change.
 
-class NotImplementedError extends Error {
-  constructor(fn: string) {
-    super(`storage.${fn} is not implemented yet`);
-    this.name = 'NotImplementedError';
+export class InvalidNameError extends Error {
+  constructor(message = 'Name cannot be empty') {
+    super(message);
+    this.name = 'InvalidNameError';
   }
 }
 
-export function createFolder(_parentId: string | null, _name: string): Promise<NodeRecord> {
-  throw new NotImplementedError('createFolder');
+export class DuplicateNameError extends Error {
+  constructor(name: string) {
+    super(`"${name}" already exists in this folder`);
+    this.name = 'DuplicateNameError';
+  }
 }
 
-export function uploadFile(_parentId: string | null, _file: File): Promise<NodeRecord> {
-  throw new NotImplementedError('uploadFile');
+export class NodeNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Node "${id}" not found`);
+    this.name = 'NodeNotFoundError';
+  }
 }
 
-export function renameNode(_id: string, _name: string): Promise<void> {
-  throw new NotImplementedError('renameNode');
+// IndexedDB cannot index `null` values (they are simply excluded from the
+// index), so root-level nodes are stored with this sentinel in the
+// `parentId` field and translated back to `null` at every read boundary.
+// Callers of storage.ts never see the sentinel.
+const ROOT_KEY = '__root__';
+
+function toDbParentId(parentId: string | null): string {
+  return parentId ?? ROOT_KEY;
 }
 
-export function deleteNode(_id: string): Promise<void> {
-  throw new NotImplementedError('deleteNode');
+function fromDbNode(node: DbNodeRecord): NodeRecord {
+  return node.parentId === ROOT_KEY ? { ...node, parentId: null } : node;
 }
 
-export function listChildren(_parentId: string | null): Promise<NodeRecord[]> {
-  throw new NotImplementedError('listChildren');
+function assertValidName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new InvalidNameError();
+  }
+  return trimmed;
 }
 
-export function getNode(_id: string): Promise<NodeRecord | undefined> {
-  throw new NotImplementedError('getNode');
+async function getSiblings(parentId: string | null): Promise<DbNodeRecord[]> {
+  return db.nodes.where('parentId').equals(toDbParentId(parentId)).toArray();
 }
 
-export function getPath(_id: string): Promise<NodeRecord[]> {
-  throw new NotImplementedError('getPath');
+async function findByParentAndName(
+  parentId: string | null,
+  name: string,
+): Promise<DbNodeRecord | undefined> {
+  const lowerName = name.toLowerCase();
+  const siblings = await getSiblings(parentId);
+  return siblings.find((n) => n.name.toLowerCase() === lowerName);
 }
 
-export function getFileBlob(_blobId: string): Promise<Blob | undefined> {
-  throw new NotImplementedError('getFileBlob');
+export async function createFolder(parentId: string | null, name: string): Promise<NodeRecord> {
+  const validName = assertValidName(name);
+  const existing = await findByParentAndName(parentId, validName);
+  if (existing) {
+    throw new DuplicateNameError(validName);
+  }
+  const now = Date.now();
+  const node: NodeRecord = {
+    id: nanoid(),
+    parentId,
+    type: 'folder',
+    name: validName,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.nodes.add({ ...node, parentId: toDbParentId(parentId) });
+  return node;
+}
+
+// Auto-suffixes " (1)", " (2)", ... when a sibling already has the same
+// name (case-insensitive), so uploads never silently overwrite or collide.
+async function resolveUploadName(parentId: string | null, name: string): Promise<string> {
+  const siblings = await getSiblings(parentId);
+  const taken = new Set(siblings.map((n) => n.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) {
+    return name;
+  }
+
+  const dotIndex = name.lastIndexOf('.');
+  const hasExt = dotIndex > 0;
+  const base = hasExt ? name.slice(0, dotIndex) : name;
+  const ext = hasExt ? name.slice(dotIndex) : '';
+
+  let counter = 1;
+  let candidate = `${base} (${counter})${ext}`;
+  while (taken.has(candidate.toLowerCase())) {
+    counter += 1;
+    candidate = `${base} (${counter})${ext}`;
+  }
+  return candidate;
+}
+
+export async function uploadFile(parentId: string | null, file: File): Promise<NodeRecord> {
+  const name = await resolveUploadName(parentId, file.name);
+  const now = Date.now();
+  const blobId = nanoid();
+  const node: NodeRecord = {
+    id: nanoid(),
+    parentId,
+    type: 'file',
+    name,
+    size: file.size,
+    blobId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.transaction('rw', db.nodes, db.blobs, async () => {
+    await db.blobs.add({ id: blobId, data: file });
+    await db.nodes.add({ ...node, parentId: toDbParentId(parentId) });
+  });
+  return node;
+}
+
+export async function renameNode(id: string, name: string): Promise<void> {
+  const validName = assertValidName(name);
+  const raw = await db.nodes.get(id);
+  if (!raw) {
+    throw new NodeNotFoundError(id);
+  }
+  const node = fromDbNode(raw);
+  const existing = await findByParentAndName(node.parentId, validName);
+  if (existing && existing.id !== id) {
+    throw new DuplicateNameError(validName);
+  }
+  await db.nodes.update(id, { name: validName, updatedAt: Date.now() });
+}
+
+// Cascades to every descendant (collected breadth-first) and their blobs
+// inside a single transaction, so a delete never leaves orphan nodes or
+// blobs behind even if it fails partway through.
+export async function deleteNode(id: string): Promise<void> {
+  await db.transaction('rw', db.nodes, db.blobs, async () => {
+    const node = await db.nodes.get(id);
+    if (!node) {
+      throw new NodeNotFoundError(id);
+    }
+
+    const idsToDelete: string[] = [node.id];
+    const blobIdsToDelete: string[] = [];
+    if (node.blobId) blobIdsToDelete.push(node.blobId);
+
+    let frontier = [node.id];
+    while (frontier.length > 0) {
+      const children = await db.nodes.where('parentId').anyOf(frontier).toArray();
+      if (children.length === 0) break;
+      for (const child of children) {
+        idsToDelete.push(child.id);
+        if (child.blobId) blobIdsToDelete.push(child.blobId);
+      }
+      frontier = children.map((c) => c.id);
+    }
+
+    await db.nodes.bulkDelete(idsToDelete);
+    await db.blobs.bulkDelete(blobIdsToDelete);
+  });
+}
+
+export async function listChildren(parentId: string | null): Promise<NodeRecord[]> {
+  const children = await getSiblings(parentId);
+  return children.map(fromDbNode);
+}
+
+export async function getNode(id: string): Promise<NodeRecord | undefined> {
+  const raw = await db.nodes.get(id);
+  return raw ? fromDbNode(raw) : undefined;
+}
+
+export async function getPath(id: string): Promise<NodeRecord[]> {
+  const path: NodeRecord[] = [];
+  let currentId: string | null = id;
+  while (currentId) {
+    const raw: DbNodeRecord | undefined = await db.nodes.get(currentId);
+    if (!raw) break;
+    const node = fromDbNode(raw);
+    path.unshift(node);
+    currentId = node.parentId;
+  }
+  return path;
+}
+
+export async function getFileBlob(blobId: string): Promise<Blob | undefined> {
+  const record = await db.blobs.get(blobId);
+  return record?.data;
 }

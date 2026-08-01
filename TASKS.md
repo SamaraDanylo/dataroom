@@ -15,11 +15,11 @@ Rules
 - Create `src/lib/types.ts` (NodeRecord) and `src/lib/storage.ts` with full typed signatures throwing `NotImplemented`.
 - Commit: `chore: scaffold project, design tokens, storage contract`
 
-## [ ] 1 — Storage layer + unit tests [P:2] (implementer)
+## [x] 1 — Storage layer + unit tests [P:2] (implementer)
 
 Files: `src/lib/db.ts`, `src/lib/storage.ts`, `src/lib/storage.test.ts`
 
-- Dexie schema: `nodes` (indexes `parentId`, `[parentId+name]`), `blobs`.
+- Dexie schema: `nodes` (index `parentId`), `blobs`. No `[parentId+name]` compound index — uniqueness is case-insensitive and an exact-match index cannot answer that, so siblings are compared in memory.
 - Implement the full contract from CLAUDE.md. Cascade delete in a single transaction; upload collision suffix ` (1)`, ` (2)`, …; rename rejects duplicates (case-insensitive); name validation (empty/whitespace).
 - 10–15 Vitest cases: CRUD; cascade leaves no orphan nodes or blobs; duplicates blocked within a folder and allowed across folders; rename into a taken name; invalid names; suffix increments correctly.
 
@@ -32,7 +32,15 @@ Files: `src/routes/*`, `src/components/layout/*`, `src/lib/queries.ts`
 - TanStack Query hooks over the storage contract (written against signatures, so parallel with task 1 is safe).
 - Content area placeholder awaiting task 3.
 
-### Sync point A — merge 1+2, human pass, commit
+## [ ] 2b — Sidebar folder tree (implementer)
+
+Files: `src/components/layout/Sidebar*.tsx`, `src/routes/__root.tsx`, `src/components/ui/sheet.tsx` (shadcn add)
+- Left sidebar per the DESIGN.md Sidebar section: root "Data Room" row plus nested folders, expandable, current folder highlighted and in sync with the URL, click navigates.
+- Tree data comes from the existing contract: one `useChildren` query per rendered folder (cached by TanStack Query, filtered to folders), ancestors expanded via `usePath`. No new storage functions — task 3's mutations already invalidate `['children', parentId]`, which keeps the tree fresh for free.
+- Visible from `md:` up; below that, a header toggle opens it as a drawer.
+- Navigation only — no placeholder or unimplemented entries.
+
+### Sync point A — merge 1+2+2b, human pass, commit
 
 ## [ ] 3 — Folder contents + CRUD dialogs [P:4] (implementer)
 

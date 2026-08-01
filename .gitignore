@@ -29,5 +29,5 @@ npm-debug.log*
 # Vercel
 .vercel/
 
-# Claude Code local state (keep settings.json, agents and skills tracked)
+# Claude Code local state
 .claude/settings.local.json
