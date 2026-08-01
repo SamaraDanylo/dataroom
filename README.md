@@ -10,8 +10,14 @@ Hosted: _(Vercel URL, added on deploy)_
 npm install
 npm run dev        # local dev server
 npm test           # unit tests (storage layer)
-npm run e2e        # Playwright smoke tests
 npm run build      # production build
+```
+
+The smoke tests need a browser binary once, and run against a production build rather than the dev server:
+
+```
+npx playwright install chromium
+npm run e2e
 ```
 
 ## Stack
@@ -32,17 +38,22 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 
 ## Edge cases
 
-| Case                                         | Handling                                                                   | Coverage                               |
-| -------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------- |
-| Upload with a name that exists in the folder | Auto-suffix ` (1)`, ` (2)`, …                                              | Unit test                              |
-| Rename into a taken name                     | Rejected with an inline message                                            | Unit test                              |
-| Same name in different folders               | Allowed                                                                    | Unit test                              |
-| Empty or whitespace-only name                | Rejected with a message                                                    | Unit test                              |
-| Delete a folder with nested content          | Confirm dialog warns about nested content; cascade runs in one transaction | Unit test (no orphaned nodes or blobs) |
-| Non-PDF upload                               | Rejected with a message naming the constraint                              | Manual + smoke                         |
-| Refresh in a deep folder                     | State restored from IndexedDB and URL                                      | Smoke test                             |
-| Unknown folder id in URL                     | Not-found state with a link back to root                                   | Manual                                 |
-| Long file names                              | Truncated with ellipsis, full name on hover                                | Manual                                 |
+| Case                                           | Handling                                                                          | Coverage                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Upload with a name that exists in the folder   | Auto-suffix ` (1)`, ` (2)`, …; the final name is shown in the toast, never silent | Unit test                                           |
+| Rename into a taken name                       | Rejected with an inline message                                                   | Unit test                                           |
+| Same name in different folders                 | Allowed                                                                           | Unit test                                           |
+| Empty or whitespace-only name                  | Rejected with a message                                                           | Unit test                                           |
+| Delete a folder with nested content            | Confirm dialog warns about nested content; cascade runs in one transaction        | Unit test (no orphaned nodes or blobs) + smoke test |
+| Non-PDF upload                                 | Rejected with a message naming the constraint                                     | Manual                                              |
+| Non-PDF renamed to `.pdf`                      | Rejected: the leading bytes are checked, not just the extension and MIME type     | Manual                                              |
+| File over the 50 MB limit                      | Rejected with a message naming both the file's size and the limit                 | Manual                                              |
+| Several files dropped at once, some invalid    | Each reports its own outcome; the valid ones still upload                         | Manual                                              |
+| Files dropped while the viewer is open         | Ignored — with a document open there is no folder to drop into                    | Manual                                              |
+| Refresh in a deep folder                       | State restored from IndexedDB and URL                                             | Manual                                              |
+| Unknown folder id in URL                       | Not-found state with a link back to root                                          | Manual                                              |
+| Unknown file id, or a file URL naming a folder | Not-found inside the viewer, closing to the containing folder where it is known   | Manual                                              |
+| Long file names                                | Truncated with ellipsis, full name on hover                                       | Manual                                              |
 
 ## AI workflow
 
@@ -60,5 +71,6 @@ The original assignment is kept verbatim in [Requirements.md](Requirements.md) a
 - Move and drag-and-drop for nodes (the flat model makes it a single `parentId` update plus a cycle check)
 - Real backend: the storage contract maps directly onto a REST API with database metadata and blob storage
 - Authentication and per-folder access control
+- Sharing: link sharing and per-recipient permissions. Deliberately not built here — without a backend or an access-control model a share control would be a button that does nothing, and shipping visible controls that do not work is worse than leaving the feature out
 - Search across file names, then content extraction for full-text search
 - Deeper mobile PDF viewing (embedded viewers are inconsistent across mobile browsers; currently a download/open-in-new-tab fallback is always offered)

@@ -114,5 +114,22 @@ Files: `e2e/*`
 
 ## [ ] 7 — README + deploy (orchestrator + human)
 
-- README.md exists from day one and describes the plan; this task turns it into a statement of fact. Verify every claim against the actual code (edge-case table, test coverage, commands), rewrite anything that drifted, remove anything not shipped.
-- Deploy to Vercel, verify the hosted URL end to end, replace the placeholder in the README.
+- [x] README.md exists from day one and describes the plan; this task turns it into a statement of fact. Verify every claim against the actual code (edge-case table, test coverage, commands), rewrite anything that drifted, remove anything not shipped.
+- [ ] Deploy to Vercel, verify the hosted URL end to end, replace the placeholder in the README.
+
+README audit done against the shipped code. Three coverage claims were wrong and
+were corrected: non-PDF upload and deep-folder refresh both claimed smoke-test
+coverage that no spec provides, and cascade delete understated its coverage now
+that scenario 3 exercises it. Five shipped edge cases were missing from the
+table and were added. The Playwright browser install step was missing from
+Setup — a fresh clone could not run `npm run e2e` by following the README.
+
+`vercel.json` adds the SPA rewrite. Every folder and file URL is a client-side
+route, so without it a shared deep link or a refresh on `/folder/<id>` returns
+404 on Vercel — which would falsify two claims the README makes. `vite preview`
+does SPA fallback on its own, so this cannot be caught locally.
+
+Deploy is deferred at the human's request. It needs a Vercel login, which is a
+credential step the orchestrator cannot perform. When it happens: verify the
+hosted URL end to end (deep link, refresh, upload, viewer) and replace the
+`Hosted:` placeholder in README.md.
