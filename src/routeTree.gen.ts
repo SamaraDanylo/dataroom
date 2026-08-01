@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as FileFileIdRouteImport } from './routes/file.$fileId'
 import { Route as FolderFolderIdRouteImport } from './routes/folder.$folderId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FileFileIdRoute = FileFileIdRouteImport.update({
+  id: '/file/$fileId',
+  path: '/file/$fileId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FolderFolderIdRoute = FolderFolderIdRouteImport.update({
@@ -25,27 +31,31 @@ const FolderFolderIdRoute = FolderFolderIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/file/$fileId': typeof FileFileIdRoute
   '/folder/$folderId': typeof FolderFolderIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/file/$fileId': typeof FileFileIdRoute
   '/folder/$folderId': typeof FolderFolderIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/file/$fileId': typeof FileFileIdRoute
   '/folder/$folderId': typeof FolderFolderIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/folder/$folderId'
+  fullPaths: '/' | '/file/$fileId' | '/folder/$folderId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/folder/$folderId'
-  id: '__root__' | '/' | '/folder/$folderId'
+  to: '/' | '/file/$fileId' | '/folder/$folderId'
+  id: '__root__' | '/' | '/file/$fileId' | '/folder/$folderId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FileFileIdRoute: typeof FileFileIdRoute
   FolderFolderIdRoute: typeof FolderFolderIdRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/file/$fileId': {
+      id: '/file/$fileId'
+      path: '/file/$fileId'
+      fullPath: '/file/$fileId'
+      preLoaderRoute: typeof FileFileIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/folder/$folderId': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FileFileIdRoute: FileFileIdRoute,
   FolderFolderIdRoute: FolderFolderIdRoute,
 }
 export const routeTree = rootRouteImport

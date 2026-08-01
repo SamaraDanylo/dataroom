@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { File, Folder } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 
-import { openFile } from '@/components/nodes/file-actions';
+import { useOpenFile } from '@/components/nodes/file-actions';
 import { formatFileSize, formatModifiedDate } from '@/components/nodes/format';
 import { NodeRowMenu } from '@/components/nodes/NodeRowMenu';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ interface NodeRowProps {
 
 export function NodeRow({ node }: NodeRowProps) {
   const navigate = useNavigate();
+  const openFile = useOpenFile();
   const [menuOpen, setMenuOpen] = useState(false);
   const isFolder = node.type === 'folder';
   const Icon = isFolder ? Folder : File;
@@ -24,8 +25,6 @@ export function NodeRow({ node }: NodeRowProps) {
     if (isFolder) {
       void navigate({ to: '/folder/$folderId', params: { folderId: node.id } });
     } else {
-      // Single seam for task 4: file-actions.ts swaps this no-op for a
-      // navigation to the PDF viewer route.
       openFile(node);
     }
   };
@@ -52,14 +51,12 @@ export function NodeRow({ node }: NodeRowProps) {
       {/* Clickable name/navigation region — a sibling of NodeRowMenu below,
           never a parent of it, so menu and dialog clicks can't bubble into activate(). */}
       <div
-        role={isFolder ? 'button' : undefined}
-        tabIndex={isFolder ? 0 : undefined}
+        role="button"
+        tabIndex={0}
         onClick={activate}
         onKeyDown={handleKeyDown}
         className={cn(
-          'flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-4',
-          isFolder &&
-            'cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'flex min-w-0 flex-1 flex-col cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex-row md:items-center md:gap-4',
         )}
       >
         <div className="flex min-w-0 items-center gap-3 md:w-auto md:flex-1">

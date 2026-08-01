@@ -19,6 +19,7 @@ Findings from completed tasks that later tasks must respect. Not a backlog — t
 - TanStack Query v5 throws when a `queryFn` resolves `undefined`. Hooks over storage functions that can return undefined (`getNode`, `getFileBlob`) coerce it to `null`. Keep that pattern rather than changing the storage contract.
 - `storage.test.ts` runs under `// @vitest-environment node`: jsdom's `structuredClone` cannot clone `Blob`/`File` (jsdom#3363), which breaks every Dexie blob test. New storage tests belong in that file or must repeat the pragma.
 - The dev browser's IndexedDB holds demo folders seeded while verifying the sidebar (Financials, Contracts with nested Signed/Drafts). Clear it before the task 5 polish pass so empty states are exercised honestly.
+- Closing the viewer while it is still loading returns to the data room root, not the folder the file came from — the node query has not resolved yet, so `parentId` is unknown at that point. The window is one IndexedDB read, and root is a valid destination, so this was left for the polish pass rather than another task 4 round.
 - `src/components/ui/button.tsx` uses `rounded-md` (6px) for every variant, but DESIGN.md gives primary action buttons and chips `rounded-full`. Found during task 3 review; deferred to task 5 because the file dates from task 2 and the change restyles every button in the shell. Fixing it means deciding per variant — primary pill, outline/ghost stay at the 8px control radius — so it wants the human's eye at the polish pass.
 
 ## [x] 0 — Setup (orchestrator, with human)
@@ -70,7 +71,7 @@ Files: `src/components/nodes/*`
 - Create-folder dialog with validation; row overflow menu: rename dialog, delete with confirm — folder delete warns it removes nested content.
 - Empty folder state with create/upload actions; toasts for create/rename/delete.
 
-## [ ] 4 — Upload + PDF viewer [P:3] (implementer)
+## [x] 4 — Upload + PDF viewer [P:3] (implementer)
 
 Files: `src/components/upload/*`, `src/components/viewer/*`
 
@@ -78,6 +79,14 @@ Files: `src/components/upload/*`, `src/components/viewer/*`
 - Viewer: overlay route, iframe over `URL.createObjectURL`, revoke on close; mobile fallback: download / open in new tab.
 
 ### Sync point B — merge 3+4, full human pass, commit
+
+Needs a human at the keyboard — neither the implementer nor the reviewer could
+drive a native OS file picker from the browser automation tool. Every upload
+scenario was verified through synthetic `File`/`DataTransfer` injection, which
+exercises the same `useUploadFiles` code path, but nobody has confirmed the
+"Browse" button actually opens a picker and returns a file. Check that by hand,
+along with Enter-to-submit in the three dialogs (same tooling limitation, see
+the task 3 review).
 
 ## [ ] 5 — Polish pass (orchestrator + human)
 

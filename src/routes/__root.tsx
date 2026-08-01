@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotFoundState } from '@/components/layout/NotFoundState';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { GlobalDropzone } from '@/components/upload/GlobalDropzone';
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -25,10 +26,11 @@ function RootComponent() {
       <AppHeader onOpenSidebar={() => setMobileSidebarOpen(true)} />
       <div className="flex">
         <Sidebar mobileOpen={mobileSidebarOpen} onMobileOpenChange={setMobileSidebarOpen} />
-        <main className="min-w-0 flex-1">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <Outlet />
         </main>
       </div>
+      <GlobalDropzone />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { FolderPlus } from 'lucide-react';
 
 import { CreateFolderDialog } from '@/components/nodes/CreateFolderDialog';
 import { NodeRow } from '@/components/nodes/NodeRow';
+import { UploadButton } from '@/components/upload/UploadButton';
 import { ErrorState } from '@/components/layout/ErrorState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,10 +45,10 @@ export function NodeList({ parentId }: NodeListProps) {
             Create a folder to start organizing this data room.
           </p>
         </div>
-        <CreateFolderDialog
-          parentId={parentId}
-          trigger={<Button className="mt-2">New folder</Button>}
-        />
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <CreateFolderDialog parentId={parentId} trigger={<Button>New folder</Button>} />
+          <UploadButton parentId={parentId} />
+        </div>
       </div>
     );
   }
