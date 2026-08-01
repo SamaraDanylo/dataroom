@@ -23,7 +23,7 @@ Files: `src/lib/db.ts`, `src/lib/storage.ts`, `src/lib/storage.test.ts`
 - Implement the full contract from CLAUDE.md. Cascade delete in a single transaction; upload collision suffix ` (1)`, ` (2)`, …; rename rejects duplicates (case-insensitive); name validation (empty/whitespace).
 - 10–15 Vitest cases: CRUD; cascade leaves no orphan nodes or blobs; duplicates blocked within a folder and allowed across folders; rename into a taken name; invalid names; suffix increments correctly.
 
-## [ ] 2 — App shell + routing [P:1] (implementer)
+## [x] 2 — App shell + routing [P:1] (implementer)
 
 Files: `src/routes/*`, `src/components/layout/*`, `src/lib/queries.ts`
 

@@ -25,8 +25,9 @@ export default tseslint.config(
     },
   },
   {
-    // TanStack Router file routes export `Route` alongside the component by design.
-    files: ['src/routes/**/*.tsx'],
+    // TanStack Router file routes export `Route` alongside the component by design;
+    // shadcn/ui components export their variant helpers the same way.
+    files: ['src/routes/**/*.tsx', 'src/components/ui/**/*.tsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },
