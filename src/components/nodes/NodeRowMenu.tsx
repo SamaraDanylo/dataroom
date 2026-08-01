@@ -1,5 +1,6 @@
-import { MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { Download, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -9,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { DeleteNodeDialog } from '@/components/nodes/DeleteNodeDialog';
+import { useDownloadNodeFile } from '@/components/nodes/file-actions';
 import { RenameNodeDialog } from '@/components/nodes/RenameNodeDialog';
 import type { NodeRecord } from '@/lib/types';
 
@@ -24,6 +26,15 @@ interface NodeRowMenuProps {
 export function NodeRowMenu({ node, onMenuOpenChange }: NodeRowMenuProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const downloadNodeFile = useDownloadNodeFile();
+
+  const handleDownload = async () => {
+    try {
+      await downloadNodeFile(node);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not download file');
+    }
+  };
 
   return (
     <>
@@ -39,6 +50,12 @@ export function NodeRowMenu({ node, onMenuOpenChange }: NodeRowMenuProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {node.type === 'file' && (
+            <DropdownMenuItem onSelect={() => void handleDownload()}>
+              <Download className="size-4" strokeWidth={1.75} />
+              Download
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={(event) => {
               event.preventDefault();

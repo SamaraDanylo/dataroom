@@ -11,9 +11,26 @@ export function formatFileSize(bytes: number): string {
 // assume a short, consistent "Aug 1, 2026" shape, and localized formats (e.g.
 // "31 лип. 2026 р.") can wrap or overflow the column.
 export function formatModifiedDate(timestamp: number): string {
-  return new Date(timestamp).toLocaleDateString('en-US', {
+  const date = new Date(timestamp);
+  if (isToday(date)) {
+    return date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
+  return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
+}
+
+function isToday(date: Date): boolean {
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
 }

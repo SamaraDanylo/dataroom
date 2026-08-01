@@ -22,7 +22,7 @@ const currentRowClasses = 'bg-accent text-accent-foreground font-semibold';
 const idleRowClasses = 'text-foreground hover:bg-muted';
 
 const linkClasses =
-  'flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-md py-1 pl-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg py-1 pl-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function SidebarTree({
   currentFolderId,
@@ -174,7 +174,7 @@ function FolderRow({
             onClick={() => onToggle(node.id)}
             aria-expanded={expanded}
             aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
-            className="flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex size-6 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight
               className={cn('size-4 shrink-0 transition-transform', expanded && 'rotate-90')}

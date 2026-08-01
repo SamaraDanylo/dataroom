@@ -20,7 +20,7 @@ Findings from completed tasks that later tasks must respect. Not a backlog — t
 - `storage.test.ts` runs under `// @vitest-environment node`: jsdom's `structuredClone` cannot clone `Blob`/`File` (jsdom#3363), which breaks every Dexie blob test. New storage tests belong in that file or must repeat the pragma.
 - The dev browser's IndexedDB holds demo folders seeded while verifying the sidebar (Financials, Contracts with nested Signed/Drafts). Clear it before the task 5 polish pass so empty states are exercised honestly.
 - Closing the viewer while it is still loading returns to the data room root, not the folder the file came from — the node query has not resolved yet, so `parentId` is unknown at that point. The window is one IndexedDB read, and root is a valid destination, so this was left for the polish pass rather than another task 4 round.
-- `src/components/ui/button.tsx` uses `rounded-md` (6px) for every variant, but DESIGN.md gives primary action buttons and chips `rounded-full`. Found during task 3 review; deferred to task 5 because the file dates from task 2 and the change restyles every button in the shell. Fixing it means deciding per variant — primary pill, outline/ghost stay at the 8px control radius — so it wants the human's eye at the polish pass.
+- The pill-button rule is gone. DESIGN.md originally gave primary buttons `rounded-full`, which no code ever implemented (`button.tsx` shipped `rounded-md`). Resolved by the human at the task 5 polish pass in favour of the code's direction, not the doc's: every button is `rounded-lg` regardless of variant, and DESIGN.md's shape section now says so. Chips and badges keep `rounded-full` if any are ever added. The `rounded-full` on the sidebar's loading dot is a circle, not a control — leave it.
 
 ## [x] 0 — Setup (orchestrator, with human)
 
@@ -88,8 +88,18 @@ exercises the same `useUploadFiles` code path, but nobody has confirmed the
 along with Enter-to-submit in the three dialogs (same tooling limitation, see
 the task 3 review).
 
-## [ ] 5 — Polish pass (orchestrator + human)
+## [x] 5 — Polish pass (orchestrator + human)
 
+Findings from the sync point B human pass, plus the deferred items above.
+
+- Breadcrumbs: up-one-level button (arrow, left of the trail), disabled at root.
+- Breadcrumbs: the collapsed `…` becomes a dropdown of the hidden ancestors, each navigating to that folder.
+- Breadcrumbs: one separator character in every position — mobile currently mixes a slash and a chevron — and no separator ever renders without an item on both sides.
+- Header: logo first, then the sidebar toggle, with clear separation so the two stop reading as a single cluster of squares.
+- Modified column: today's timestamps show `HH:mm`; anything older keeps the full date.
+- Download action for files, in the viewer and in the row overflow menu. Deliberately no sharing — with no backend or access control it would be a non-functional control, which Requirements.md forbids; it goes in the README's "What I'd do next" instead.
+- Every button `rounded-lg` per the revised DESIGN.md shape section.
+- Viewer closed mid-load returns to the source folder, not root.
 - Run the ux-review skill checklist on every screen; fix findings.
 - Skeletons, focus-visible states, long-name truncation, 375px pass, both themes, F5 on a deep folder.
 - Remove or finish anything visible but unimplemented.

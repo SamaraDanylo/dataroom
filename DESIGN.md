@@ -51,7 +51,7 @@ Notes
 
 ## Shape and depth
 
-- Radius: cards and dialogs 12px, inputs and controls 8px, primary action buttons and chips pill (`rounded-full`).
+- Radius: cards and dialogs 12px (`rounded-xl`); inputs, controls and every button 8px (`rounded-lg`), whatever the variant. Buttons are not pill-shaped. Chips and badges, if any are ever added, are the one exception and stay `rounded-full`.
 - Depth comes from tone, not shadows: surfaces differ by background token; shadows only where shadcn ships them by default (popover, dialog).
 - No gradients anywhere.
 

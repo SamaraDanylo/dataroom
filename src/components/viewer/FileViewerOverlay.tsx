@@ -6,17 +6,24 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ErrorState } from '@/components/layout/ErrorState';
 import { NotFoundState } from '@/components/layout/NotFoundState';
 import { Button } from '@/components/ui/button';
+import { triggerDownload } from '@/components/nodes/file-actions';
 import { useFileBlob, useNode } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import type { NodeRecord } from '@/lib/types';
 
 interface FileViewerOverlayProps {
   fileId: string;
+  // Parent folder the file was opened from (the route's `from` search
+  // param). Used as the close destination while the node query is still
+  // resolving and the file's real parentId isn't known yet; null when the
+  // route was reached without that context (e.g. a bare URL or a refresh),
+  // in which case the data room root is the best available fallback.
+  fromFolderId: string | null;
 }
 
 // Route-driven overlay: open for as long as `/file/$fileId` is the matched
 // route, closing means navigating back to the file's containing folder.
-export function FileViewerOverlay({ fileId }: FileViewerOverlayProps) {
+export function FileViewerOverlay({ fileId, fromFolderId }: FileViewerOverlayProps) {
   const navigate = useNavigate();
   const nodeQuery = useNode(fileId);
 
@@ -37,7 +44,7 @@ export function FileViewerOverlay({ fileId }: FileViewerOverlayProps) {
 
   if (nodeQuery.isLoading) {
     return (
-      <ViewerDialog title="Loading…" onOpenChange={(open) => !open && close(null)}>
+      <ViewerDialog title="Loading…" onOpenChange={(open) => !open && close(fromFolderId)}>
         <ViewerMessage icon={Loader2} spinning text="Loading file…" />
       </ViewerDialog>
     );
@@ -45,7 +52,10 @@ export function FileViewerOverlay({ fileId }: FileViewerOverlayProps) {
 
   if (nodeQuery.isError) {
     return (
-      <ViewerDialog title="Could not open this file" onOpenChange={(open) => !open && close(null)}>
+      <ViewerDialog
+        title="Could not open this file"
+        onOpenChange={(open) => !open && close(fromFolderId)}
+      >
         <div className="flex h-full items-center justify-center p-6">
           <ErrorState
             title="Could not open this file"
@@ -63,8 +73,9 @@ export function FileViewerOverlay({ fileId }: FileViewerOverlayProps) {
   const node = nodeQuery.data;
   if (!node || node.type !== 'file') {
     // A folder id opened as a file still has a real parent to return to;
-    // an id that doesn't exist at all has nothing better than root.
-    const closeParentId = node ? node.parentId : null;
+    // an id that doesn't exist at all falls back to where the viewer was
+    // opened from, or root if even that is unknown.
+    const closeParentId = node ? node.parentId : fromFolderId;
     return (
       <ViewerDialog title="File not found" onOpenChange={(open) => !open && close(closeParentId)}>
         <div className="flex h-full items-center justify-center p-6">
@@ -86,10 +97,14 @@ function FileViewer({ node, onClose }: { node: NodeRecord; onClose: () => void }
 
   const headerActions = objectUrl ? (
     <>
-      <Button variant="ghost" size="icon" className="size-10 md:size-9" asChild>
-        <a href={objectUrl} download={node.name} aria-label={`Download ${node.name}`}>
-          <Download className="size-5" strokeWidth={1.75} />
-        </a>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-10 md:size-9"
+        onClick={() => triggerDownload(objectUrl, node.name)}
+        aria-label={`Download ${node.name}`}
+      >
+        <Download className="size-5" strokeWidth={1.75} />
       </Button>
       <Button variant="ghost" size="icon" className="size-10 md:size-9" asChild>
         <a
@@ -140,11 +155,13 @@ function FileViewer({ node, onClose }: { node: NodeRecord; onClose: () => void }
           {/* Mobile browsers render embedded PDFs inconsistently, so always
               offer explicit fallback controls alongside the iframe there. */}
           <div className="flex items-center justify-center gap-2 border-t border-border p-3 md:hidden">
-            <Button variant="outline" className="h-10" asChild>
-              <a href={objectUrl} download={node.name}>
-                <Download className="size-4" strokeWidth={1.75} />
-                Download
-              </a>
+            <Button
+              variant="outline"
+              className="h-10"
+              onClick={() => triggerDownload(objectUrl, node.name)}
+            >
+              <Download className="size-4" strokeWidth={1.75} />
+              Download
             </Button>
             <Button variant="outline" className="h-10" asChild>
               <a href={objectUrl} target="_blank" rel="noreferrer">
