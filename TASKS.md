@@ -8,6 +8,18 @@ Rules
 - Contracts (types, storage signatures, design tokens) are fixed in task 0 and never change afterwards.
 - Sync points require a human look at the running UI before proceeding.
 
+## Working notes
+
+Findings from completed tasks that later tasks must respect. Not a backlog — these are constraints, not work items.
+
+- shadcn ships React 19 templates. Any added component that uses `asChild`/Slot must be converted to `React.forwardRef` for React 18, or refs fail silently — the theme dropdown never opened and the drawer warned about function components until `Button`, `SheetOverlay` and `SheetContent` were converted.
+- The shadcn CLI mis-resolves the `@/` alias and writes into a literal `./@/components/ui/` directory. After every `shadcn add`, move the files into `src/components/ui/` and delete the stray directory.
+- Never run `shadcn add sidebar`: it injects its own `--sidebar-*` variables that collide with the DESIGN.md token set.
+- shadcn menu primitives default to stroke width 2. Indicator icons in `dropdown-menu.tsx` are pinned to 1.75; do the same for any new primitive.
+- TanStack Query v5 throws when a `queryFn` resolves `undefined`. Hooks over storage functions that can return undefined (`getNode`, `getFileBlob`) coerce it to `null`. Keep that pattern rather than changing the storage contract.
+- `storage.test.ts` runs under `// @vitest-environment node`: jsdom's `structuredClone` cannot clone `Blob`/`File` (jsdom#3363), which breaks every Dexie blob test. New storage tests belong in that file or must repeat the pragma.
+- The dev browser's IndexedDB holds demo folders seeded while verifying the sidebar (Financials, Contracts with nested Signed/Drafts). Clear it before the task 5 polish pass so empty states are exercised honestly.
+
 ## [x] 0 — Setup (orchestrator, with human)
 
 - Scaffold: Vite + React + TS strict, Tailwind, shadcn init, TanStack Router + Query, Dexie, Vitest, ESLint + Prettier.
@@ -32,7 +44,7 @@ Files: `src/routes/*`, `src/components/layout/*`, `src/lib/queries.ts`
 - TanStack Query hooks over the storage contract (written against signatures, so parallel with task 1 is safe).
 - Content area placeholder awaiting task 3.
 
-## [ ] 2b — Sidebar folder tree (implementer)
+## [x] 2b — Sidebar folder tree (implementer)
 
 Files: `src/components/layout/Sidebar*.tsx`, `src/routes/__root.tsx`, `src/components/ui/sheet.tsx` (shadcn add)
 - Left sidebar per the DESIGN.md Sidebar section: root "Data Room" row plus nested folders, expandable, current folder highlighted and in sync with the URL, click navigates.
@@ -40,7 +52,13 @@ Files: `src/components/layout/Sidebar*.tsx`, `src/routes/__root.tsx`, `src/compo
 - Visible from `md:` up; below that, a header toggle opens it as a drawer.
 - Navigation only — no placeholder or unimplemented entries.
 
-### Sync point A — merge 1+2+2b, human pass, commit
+### [x] Sync point A — merge 1+2+2b, human pass, commit
+
+Shell reviewed and committed. Design decisions taken during the review and now
+binding in DESIGN.md: full-width layout, one type scale with no dense-UI
+exception, the two active-state geometries, the lifted light `--accent`
+(`#EDF2EF` had 1.04:1 against the sidebar surface and was effectively
+invisible), and the drawer close button placed outside the panel.
 
 ## [ ] 3 — Folder contents + CRUD dialogs [P:4] (implementer)
 

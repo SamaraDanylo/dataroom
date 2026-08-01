@@ -6,9 +6,10 @@ Read this before any UI task. Tokens below are the source of truth; wire them as
 
 ## Typography
 
-- Primary: Sora (weights 400, 500, 600), self-hosted via Fontsource. 600 only for page-level headings.
+- Primary: Sora (weights 400, 500, 600), self-hosted via Fontsource. 600 for page-level headings and the active sidebar nav item; nothing else.
 - Mono: system mono stack, used for file sizes and dates in listings.
-- Base size 14px in dense UI (tables, menus), 16px for dialog body text. Line height 1.5.
+- Dense UI (file table, sidebar tree, menus) is 14px on mobile and 16px from `md:` — `text-sm md:text-base`. Dialog body text is 16px. Line height 1.5.
+- Desktop scale: the app must not read small. App title in the header: `text-lg`, weight 600, `text-xl` from `md:`. Breadcrumbs and other page chrome: `text-sm`, `text-base` from `md:`. Empty/not-found/error states: icon `size-10` (`size-12` from `md:`); heading `text-lg` weight 500 (`text-xl` from `md:`); supporting copy `text-sm text-muted-foreground` (`text-base` from `md:`). Icon buttons in the header get a 40px (`size-10`) hit area from `md:`. Dense surfaces step up with everything else: `text-sm md:text-base`, and their rows grow to match so the result reads comfortable rather than stretched — tree and menu rows go from 32px to 40px minimum height at `md:`. One type scale governs the whole app; there is no dense-UI exception.
 
 ## Color tokens
 
@@ -28,7 +29,7 @@ Single chromatic color: sage. Any other hue may appear only as the destructive s
 | --secondary-foreground   | #57534E | #A89F96 |
 | --muted                  | #F0EEEB | #2A221C |
 | --muted-foreground       | #78716C | #A89F96 |
-| --accent                 | #EDF2EF | #242D26 |
+| --accent                 | #D5E4DC | #242D26 |
 | --accent-foreground      | #33564D | #C3DAD2 |
 | --destructive            | #B4544A | #CF7B71 |
 | --destructive-foreground | #FFFFFF | #2A1310 |
@@ -57,20 +58,47 @@ Notes
 ## Glass (exactly two places)
 
 1. Sticky header: `bg-background/80` + `backdrop-blur` so content slides underneath.
-2. Dialog and PDF-viewer overlays: dark scrim with slight blur instead of flat black.
+2. Overlay scrims — dialogs, the PDF viewer, and the mobile sidebar drawer: dark scrim with slight blur instead of flat black. The drawer panel itself is opaque; only its scrim is glass.
 
 Nowhere else — no glass cards, no glass buttons, no glow. If header blur visibly stutters on mobile during the polish pass, drop it from the header and keep it on overlays.
 
 ## Selection and active states
 
-- Selected/active row: `accent` background + 2px left border in `primary`. Border radius 0 on that row edge.
-- Hover on rows: `accent` at reduced opacity or `muted`, pick one during implementation and use it consistently.
+Two contexts, two geometries. The colors are the same; only the shape differs.
+
+- Sidebar nav items — Material-style pill: the list container carries `px-2` so rows inset from both edges, the row is `rounded-lg` with `accent` background, `accent-foreground` text at weight 600, and its icon in `primary` (set explicitly — it must not inherit the row's text color). No left border.
+- File table rows (task 3) — full-bleed: radius 0, `accent` background + 2px left border in `primary`, running edge to edge.
+- Hover in both contexts is `muted`.
+- Every enabled interactive control (buttons, menu items, breadcrumb links, navigable rows) shows `cursor: pointer`. Tailwind v4 preflight leaves buttons at `cursor: default`, so this is restored once with a base-layer rule in `index.css` — not by sprinkling `cursor-pointer` per component.
+
+## Sidebar
+
+A left sidebar holds the folder tree. It is navigation only — the tree is its entire content. No settings, no filters, no placeholder entries: nothing appears there until it works.
+
+- Surface: `bg-muted/40` with `border-r border-border`. Width `w-64`, fixed; the content area takes the remaining width and stays full-bleed per the responsive rules.
+- Structure: a root row labelled "Data Room" (lucide `House`), then nested folders. Each level indents by 16px; folders that contain no subfolders show no expand chevron, so the control is never a dud.
+- Icons at 16px, stroke 1.75: `ChevronRight` for the expand toggle (rotated 90° when open), `Folder` / `FolderOpen` for the node itself.
+- Rows: `rounded-lg`, `text-sm md:text-base`, min height 32px on mobile and 40px from `md:` (the mobile drawer also uses 40px for touch), name truncated with the full name in `title`.
+- Current folder: the sidebar pill from "Selection and active states" — `rounded-lg`, `accent` background, `accent-foreground` text at weight 600, folder icon in `primary`, no left border. The tree container carries `px-2` so pills inset from both sidebar edges.
+- The tree follows the URL: the current folder is highlighted and its ancestors are expanded on load, including a deep link opened cold.
+- Expansion state is UI state, not persisted; the folder id stays in the URL, never duplicated into a store.
+
+### Mobile drawer chrome
+
+- The drawer carries a visible header: `h-14` (matching the mobile app header), `px-4`, `border-b border-border`, with the title "Folders" at `text-base` weight 500. This is the real `SheetTitle`, not a screen-reader-only one. The tree scrolls beneath it.
+- The close button sits **outside** the panel, over the scrim, vertically centred against that header (`absolute top-2 -right-12`): `size-10`, `rounded-lg`, `border border-border`, solid `bg-background`, lucide `X` at 20px stroke 1.75. It is not glass — the scrim behind it is.
+- It must remain a DOM descendant of the sheet content so the focus trap and Escape handling still cover it; only its position is outside. The panel therefore must not clip overflow — scrolling belongs to an inner container, never the panel itself.
+- This placement assumes the fixed `w-64` drawer. A full-width drawer would leave it nowhere to sit, so the width and this offset change together or not at all.
 
 ## Responsive (mobile-first)
 
 - Base layout targets 375px; widen with `md:` / `lg:`.
+- Sidebar from `md:` up. Below that it is hidden and reached from a header toggle (lucide `PanelLeft`) that opens it as a left drawer; selecting a folder navigates and closes the drawer.
+- Full-width app, like Drive/Dropbox: header and content span the entire viewport width. No max-width container anywhere in the shell; horizontal padding only — `px-4` base, `px-6` from `md:`.
+- Header height: `h-14` base, `h-16` from `md:`.
 - File table becomes a list on mobile: name on top, metadata below, overflow menu on the right.
 - Breadcrumbs collapse to "… / current" on narrow screens.
+- The root crumb is a house icon (lucide `House`, 16px base / 20px from `md:`, stroke 1.75) with the label "Data Room" — it must read as a clickable link to the data room root, never as plain text. The root node carries that one name everywhere it appears (breadcrumb and sidebar); it is never called "Root" in one place and "Data Room" in another.
 - Dialogs: full-width bottom-sheet feel on mobile, centered modal from `md:`.
 - Touch targets at least 40px.
 - PDF viewer on mobile: keep the iframe attempt, but always show a "Download" / "Open in new tab" fallback since mobile browsers render embedded PDFs inconsistently.

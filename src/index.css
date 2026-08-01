@@ -17,7 +17,7 @@
   --secondary-foreground: #57534e;
   --muted: #f0eeeb;
   --muted-foreground: #78716c;
-  --accent: #edf2ef;
+  --accent: #d5e4dc;
   --accent-foreground: #33564d;
   --destructive: #b4544a;
   --destructive-foreground: #ffffff;
@@ -86,5 +86,9 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
   }
 }
