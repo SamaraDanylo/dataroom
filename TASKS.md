@@ -135,7 +135,7 @@ credential step the orchestrator cannot perform. When it happens: verify the
 hosted URL end to end (deep link, refresh, upload, viewer) and replace the
 `Hosted:` placeholder in README.md.
 
-## [ ] 8 — Search (implementer)
+## [x] 8 — Search (implementer)
 
 Bonus scope from Requirements.md ("search and filtering ... based on contents or file names"). File and folder names only — no content search. That is a deliberate limit, not an omission, and the README says so.
 

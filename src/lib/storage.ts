@@ -194,3 +194,18 @@ export async function getFileBlob(blobId: string): Promise<Blob | undefined> {
   const record = await db.blobs.get(blobId);
   return record?.data;
 }
+
+// A blank or whitespace-only query returns no results rather than every node
+// in the data room — the UI never renders a full table scan by accident. This
+// is an in-memory scan over the whole `nodes` table (no index backs it), so
+// every row must go through `fromDbNode` here: skipping that would leak the
+// `__root__` sentinel into a result's `parentId`, since a full-table scan
+// does not pass through `listChildren`'s translation.
+export async function searchNodes(query: string): Promise<NodeRecord[]> {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return [];
+  }
+  const all = await db.nodes.toArray();
+  return all.filter((node) => node.name.toLowerCase().includes(needle)).map(fromDbNode);
+}

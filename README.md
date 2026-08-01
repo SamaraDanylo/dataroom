@@ -46,24 +46,32 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 - **Name collisions handled per context.** Uploading a duplicate auto-suffixes (`report (1).pdf`); renaming into a taken name is rejected with a message.
   - _Why:_ an upload is a bulk action where a suffix matches file-manager convention, while a rename is an explicit choice that deserves an explicit error. Uniqueness is case-insensitive within a folder; the same name is fine in different folders.
 
+- **Search matches names only, not document contents.** Case-insensitive substring match across the whole data room, as an in-memory scan with no added index.
+  - _Why:_ a deliberate scope limit. Content search means extracting text from every PDF and maintaining an inverted index — a different feature with its own storage and staleness problems, not a bigger version of this one. Drawing the line at names keeps what ships honest.
+  - _Why no index:_ at the scale IndexedDB is standing in for, a scan is simpler and fast enough; an index here would be structure without benefit.
+  - The query is a URL param, so a result set is shareable and survives reload, and searching then pressing Back returns to the folder you started from.
+
 ## Edge cases
 
-| Case                                           | Handling                                                                          | Coverage                                            |
-| ---------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Upload with a name that exists in the folder   | Auto-suffix ` (1)`, ` (2)`, …; the final name is shown in the toast, never silent | Unit test                                           |
-| Rename into a taken name                       | Rejected with an inline message                                                   | Unit test                                           |
-| Same name in different folders                 | Allowed                                                                           | Unit test                                           |
-| Empty or whitespace-only name                  | Rejected with a message                                                           | Unit test                                           |
-| Delete a folder with nested content            | Confirm dialog warns about nested content; cascade runs in one transaction        | Unit test (no orphaned nodes or blobs) + smoke test |
-| Non-PDF upload                                 | Rejected with a message naming the constraint                                     | Manual                                              |
-| Non-PDF renamed to `.pdf`                      | Rejected: the leading bytes are checked, not just the extension and MIME type     | Manual                                              |
-| File over the 50 MB limit                      | Rejected with a message naming both the file's size and the limit                 | Manual                                              |
-| Several files dropped at once, some invalid    | Each reports its own outcome; the valid ones still upload                         | Manual                                              |
-| Files dropped while the viewer is open         | Ignored — with a document open there is no folder to drop into                    | Manual                                              |
-| Refresh in a deep folder                       | State restored from IndexedDB and URL                                             | Manual                                              |
-| Unknown folder id in URL                       | Not-found state with a link back to root                                          | Manual                                              |
-| Unknown file id, or a file URL naming a folder | Not-found inside the viewer, closing to the containing folder where it is known   | Manual                                              |
-| Long file names                                | Truncated with ellipsis, full name on hover                                       | Manual                                              |
+| Case                                           | Handling                                                                                          | Coverage                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Upload with a name that exists in the folder   | Auto-suffix ` (1)`, ` (2)`, …; the final name is shown in the toast, never silent                 | Unit test                                           |
+| Rename into a taken name                       | Rejected with an inline message                                                                   | Unit test                                           |
+| Same name in different folders                 | Allowed                                                                                           | Unit test                                           |
+| Empty or whitespace-only name                  | Rejected with a message                                                                           | Unit test                                           |
+| Delete a folder with nested content            | Confirm dialog warns about nested content; cascade runs in one transaction                        | Unit test (no orphaned nodes or blobs) + smoke test |
+| Non-PDF upload                                 | Rejected with a message naming the constraint                                                     | Manual                                              |
+| Non-PDF renamed to `.pdf`                      | Rejected: the leading bytes are checked, not just the extension and MIME type                     | Manual                                              |
+| File over the 50 MB limit                      | Rejected with a message naming both the file's size and the limit                                 | Manual                                              |
+| Several files dropped at once, some invalid    | Each reports its own outcome; the valid ones still upload                                         | Manual                                              |
+| Files dropped while the viewer is open         | Ignored — with a document open there is no folder to drop into                                    | Manual                                              |
+| Refresh in a deep folder                       | State restored from IndexedDB and URL                                                             | Manual                                              |
+| Unknown folder id in URL                       | Not-found state with a link back to root                                                          | Manual                                              |
+| Unknown file id, or a file URL naming a folder | Not-found inside the viewer, closing to the containing folder where it is known                   | Manual                                              |
+| Long file names                                | Truncated with ellipsis, full name on hover                                                       | Manual                                              |
+| Search with no matches                         | Empty state worded distinctly from the empty-folder state                                         | Manual                                              |
+| Blank or whitespace-only search                | Returns nothing rather than every node; the folder view stays                                     | Unit test                                           |
+| Search result in another folder                | Each row shows its parent path; the breadcrumb is replaced so results never read as folder-scoped | Manual                                              |
 
 ## AI workflow
 
@@ -83,5 +91,5 @@ The original assignment is kept verbatim in [Requirements.md](Requirements.md) a
 - Real backend: the storage contract maps directly onto a REST API with database metadata and blob storage
 - Authentication and per-folder access control
 - Sharing: link sharing and per-recipient permissions. Deliberately not built here — without a backend or an access-control model a share control would be a button that does nothing, and shipping visible controls that do not work is worse than leaving the feature out
-- Search across file names, then content extraction for full-text search
+- Full-text search over document contents, extending the existing name search — PDF text extraction plus an index, with the staleness handling that implies
 - Deeper mobile PDF viewing (embedded viewers are inconsistent across mobile browsers; currently a download/open-in-new-tab fallback is always offered)

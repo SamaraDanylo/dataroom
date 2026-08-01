@@ -19,6 +19,7 @@ import {
   renameNode,
   uploadFile,
   listChildren,
+  searchNodes,
 } from './storage';
 
 function makePdfFile(name: string, content = 'pdf-bytes'): File {
@@ -203,5 +204,51 @@ describe('getPath', () => {
     const path = await getPath(top.id);
     expect(path).toHaveLength(1);
     expect(path[0].id).toBe(top.id);
+  });
+});
+
+describe('searchNodes', () => {
+  it('matches case-insensitively', async () => {
+    await createFolder(null, 'Financials');
+    const results = await searchNodes('FINANCIALS');
+    expect(results.map((n) => n.name)).toEqual(['Financials']);
+  });
+
+  it('matches a partial substring anywhere in the name', async () => {
+    await createFolder(null, 'Signed Contracts');
+    const results = await searchNodes('contract');
+    expect(results.map((n) => n.name)).toEqual(['Signed Contracts']);
+  });
+
+  it('returns an empty array when nothing matches', async () => {
+    await createFolder(null, 'Financials');
+    expect(await searchNodes('nonexistent')).toEqual([]);
+  });
+
+  it('returns an empty array for a blank or whitespace-only query', async () => {
+    await createFolder(null, 'Financials');
+    expect(await searchNodes('')).toEqual([]);
+    expect(await searchNodes('   ')).toEqual([]);
+  });
+
+  it('returns both folders and files across the whole data room', async () => {
+    const folder = await createFolder(null, 'Deal Room');
+    await createFolder(folder.id, 'Deal Notes');
+    await uploadFile(folder.id, makePdfFile('deal-summary.pdf'));
+
+    const results = await searchNodes('deal');
+    expect(results.map((n) => n.name).sort()).toEqual(
+      ['Deal Notes', 'Deal Room', 'deal-summary.pdf'].sort(),
+    );
+    expect(results.some((n) => n.type === 'folder')).toBe(true);
+    expect(results.some((n) => n.type === 'file')).toBe(true);
+  });
+
+  it('never leaks the root sentinel into a result parentId', async () => {
+    await createFolder(null, 'Top Level Match');
+    const results = await searchNodes('top level');
+    expect(results).toHaveLength(1);
+    expect(results[0].parentId).toBeNull();
+    expect(results.some((n) => (n.parentId as unknown) === '__root__')).toBe(false);
   });
 });

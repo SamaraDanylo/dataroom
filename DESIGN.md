@@ -101,6 +101,12 @@ Search sits between the navigation controls and the theme toggle.
 - A clear control (lucide `X`, 16px, stroke 1.75) appears inside the field only when there is a query. It never occupies space while the field is empty.
 - The field is a real input at every width — never a button that opens a search dialog.
 
+While a search is active, the page beneath the header belongs to the results, not to the folder that happens to be open behind them:
+
+- The breadcrumb trail is replaced by a "Search results" label naming the query. Search spans the whole data room, so leaving the browsed folder's path on screen tells the user results are scoped to that folder when they are not.
+- Actions that target the browsed folder — New folder, Upload — are hidden for the same reason. They return when the query is cleared.
+- Each result row carries its own location line, which is what orients the user instead.
+
 ## Responsive (mobile-first)
 
 - Base layout targets 375px; widen with `md:` / `lg:`.

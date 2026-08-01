@@ -8,6 +8,7 @@ import {
   getPath,
   listChildren,
   renameNode,
+  searchNodes,
   uploadFile,
 } from './storage';
 
@@ -17,7 +18,12 @@ export const queryKeys = {
   node: (id: string) => ['node', id] as const,
   path: (id: string) => ['path', id] as const,
   blob: (blobId: string) => ['blob', blobId] as const,
+  search: (query: string) => ['search', query] as const,
 };
+
+// Every mutation invalidates this too, so search results (a whole-data-room
+// scan) don't go stale after a create/rename/delete while a query is active.
+const searchQueryKeyPrefix = ['search'] as const;
 
 export function useChildren(parentId: string | null) {
   return useQuery({
@@ -61,6 +67,7 @@ export function useCreateFolder() {
       createFolder(parentId, name),
     onSuccess: (_node, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeyPrefix });
     },
   });
 }
@@ -72,6 +79,7 @@ export function useUploadFile() {
       uploadFile(parentId, file),
     onSuccess: (_node, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeyPrefix });
     },
   });
 }
@@ -84,6 +92,7 @@ export function useRenameNode() {
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.node(variables.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeyPrefix });
     },
   });
 }
@@ -94,6 +103,18 @@ export function useDeleteNode() {
     mutationFn: (variables: { id: string; parentId: string | null }) => deleteNode(variables.id),
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeyPrefix });
     },
+  });
+}
+
+// Disabled for a blank/whitespace query, matching searchNodes' own contract
+// so an empty search never issues a full-table-scan request.
+export function useSearchNodes(query: string) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: queryKeys.search(trimmed),
+    queryFn: () => searchNodes(trimmed),
+    enabled: trimmed.length > 0,
   });
 }
