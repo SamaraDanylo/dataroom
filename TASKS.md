@@ -113,10 +113,10 @@ Files: `e2e/*`
 - Scenario 2: rename a file, name updates in the listing.
 - Scenario 3: delete a folder with nested content via confirm; contents are gone.
 
-## [ ] 7 — README + deploy (orchestrator + human)
+## [x] 7 — README + deploy (orchestrator + human)
 
 - [x] README.md exists from day one and describes the plan; this task turns it into a statement of fact. Verify every claim against the actual code (edge-case table, test coverage, commands), rewrite anything that drifted, remove anything not shipped.
-- [ ] Deploy to Vercel, verify the hosted URL end to end, replace the placeholder in the README.
+- [x] Deploy to Vercel, verify the hosted URL end to end, replace the placeholder in the README.
 
 README audit done against the shipped code. Three coverage claims were wrong and
 were corrected: non-PDF upload and deep-folder refresh both claimed smoke-test
@@ -130,10 +130,20 @@ route, so without it a shared deep link or a refresh on `/folder/<id>` returns
 404 on Vercel — which would falsify two claims the README makes. `vite preview`
 does SPA fallback on its own, so this cannot be caught locally.
 
-Deploy is deferred at the human's request. It needs a Vercel login, which is a
-credential step the orchestrator cannot perform. When it happens: verify the
-hosted URL end to end (deep link, refresh, upload, viewer) and replace the
-`Hosted:` placeholder in README.md.
+Deployed by the human at https://dataroom-opal-eta.vercel.app/ (the login is a
+credential step the orchestrator cannot perform), who also filled in the
+`Hosted:` line. Verified against the live site afterwards:
+
+- The SPA rewrite works, which was the only failure mode that could not be
+  caught locally: `/folder/<id>` and `/file/<id>` both return 200 serving the
+  app shell rather than a Vercel 404, and a bogus id renders the in-app
+  not-found state.
+- Create folder, upload through the real file input, viewer over a blob URL
+  with the download control, Escape closing back to the containing folder,
+  search with locator lines, and clearing search returning to the folder view.
+- A cold reload on a deep folder URL restores the breadcrumb, the sidebar
+  ancestor expansion and highlight, and the listing.
+- Timestamps from today render as `HH:mm` on the live build.
 
 ## [x] 8 — Search (implementer)
 

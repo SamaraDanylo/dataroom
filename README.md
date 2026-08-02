@@ -2,7 +2,7 @@
 
 A virtual data room for due diligence: nested folders, PDF upload and in-browser viewing, full CRUD, persisted locally. Built as a static SPA with the backend mocked at the storage layer, so the UI is ready to point at a real API without changes.
 
-Hosted: _(Vercel URL, added on deploy)_
+Hosted: https://dataroom-opal-eta.vercel.app/
 
 ## Setup
 
