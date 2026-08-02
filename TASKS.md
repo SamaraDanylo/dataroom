@@ -181,3 +181,21 @@ Found by the human reviewing the running UI before deploy.
   accessible name, which is why it was placed outside to begin with. Check the
   hover token too: DESIGN.md gives `muted` for hover in both contexts, and
   `accent` with a primary left border is the selected state, not hover.
+
+## [x] 10 — Favicon and format tests (implementer)
+
+Added after the backlog closed, prompted by the human.
+
+- Favicon matching the header's lucide `Vault` mark: SVG plus a 32px PNG
+  fallback and a 180px apple-touch-icon, with `theme-color` metas for the light
+  and dark backgrounds. An opaque sage tile with the mark knocked out in white,
+  so it stays legible against light and dark browser chrome without depending on
+  `prefers-color-scheme`, which favicons support inconsistently. The first cut
+  fused into a blob at 16px and was retuned after inspecting an upscaled 16px
+  raster — the mark is checked at the size it is actually used, not just at
+  full size.
+- Unit tests for `formatModifiedDate` and `formatFileSize`, which had none. The
+  today-versus-older branch is covered at the midnight boundary — 23:59 against
+  00:00:01, seconds apart but different days, which an elapsed-time
+  implementation would get wrong. Fake timers keep the tests from passing today
+  and failing tomorrow.
