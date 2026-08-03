@@ -26,30 +26,13 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 
 ## Design decisions
 
-- **Flat node model over a nested tree.** Every folder and file is one row in a `nodes` table holding a `parentId`; hierarchy is derived, not stored.
-  - _Why:_ the frequent operations stay cheap and index-backed — listing a folder is one query on the `parentId` index, rename touches one row.
-  - _Cost:_ cascade delete has to collect descendants explicitly. That lives in one function, runs in a single transaction, and is unit-tested for orphaned nodes and blobs.
-  - _Alternative rejected:_ a nested document gives cascade delete for free, but turns every other operation into a recursive search and every small edit into a rewrite of the whole tree.
-
-- **No `[parentId+name]` compound index.** Duplicate-name checks compare siblings in memory instead.
-  - _Why:_ uniqueness is case-insensitive, and an exact-match index cannot answer a case-insensitive lookup. One indexed fetch plus a linear scan over human-scale folder contents.
-
-- **Metadata separated from binary data.** PDF bytes live in a `blobs` table keyed from the node record.
-  - _Why:_ folder listings never load file contents, and it mirrors how production splits a database from object storage — swapping in a real API and blob store changes the storage module, not the UI.
-
-- **IndexedDB as the mock backend, behind a contract.** The UI never touches Dexie directly; all access goes through a typed storage module wrapped in TanStack Query hooks.
-  - _Why:_ state survives reloads and the app behaves like a real client-server app — loading states, invalidation — rather than an in-memory demo.
-
-- **Folder id in the URL.** The current folder is a route param.
-  - _Why:_ back/forward, refresh in a deep folder and shareable links all work. For a data room, sending someone a link to a folder is the core use case, not a nice-to-have.
-
-- **Name collisions handled per context.** Uploading a duplicate auto-suffixes (`report (1).pdf`); renaming into a taken name is rejected with a message.
-  - _Why:_ an upload is a bulk action where a suffix matches file-manager convention, while a rename is an explicit choice that deserves an explicit error. Uniqueness is case-insensitive within a folder; the same name is fine in different folders.
-
-- **Search matches names only, not document contents.** Case-insensitive substring match across the whole data room, as an in-memory scan with no added index.
-  - _Why:_ a deliberate scope limit. Content search means extracting text from every PDF and maintaining an inverted index — a different feature with its own storage and staleness problems, not a bigger version of this one. Drawing the line at names keeps what ships honest.
-  - _Why no index:_ at the scale IndexedDB is standing in for, a scan is simpler and fast enough; an index here would be structure without benefit.
-  - The query is a URL param, so a result set is shareable and survives reload, and searching then pressing Back returns to the folder you started from.
+- **Flat node model over a nested tree.** Each folder/file is a row with a `parentId`; keeps listing and rename cheap (single indexed query), at the cost of an explicit cascade-delete step (one transaction, unit-tested for orphaned nodes/blobs).
+- **No compound name index.** Duplicate-name checks are an in-memory comparison against siblings, since uniqueness is case-insensitive and an exact-match index can't do that lookup anyway.
+- **Metadata separated from binary data.** PDF bytes live in a separate `blobs` table keyed from the node record, so folder listings never load file contents — mirrors a real DB/object-storage split.
+- **IndexedDB behind a typed storage module**, accessed only via TanStack Query hooks — state survives reloads and the app behaves like a real client-server app (loading/invalidation), not an in-memory demo.
+- **Folder id in the URL.** Back/forward, refresh, and shareable folder links all work — core to how a data room is actually used.
+- **Name collisions handled per context.** Uploads auto-suffix (`report (1).pdf`); renames into a taken name are rejected with a message — uniqueness is case-insensitive per folder, reused across folders.
+- **Search matches names only, no content indexing.** Case-insensitive substring scan, query kept as a URL param for shareability. Content search is a different feature (text extraction, inverted index, staleness) — out of scope by design, not by time.
 
 ## Edge cases
 
