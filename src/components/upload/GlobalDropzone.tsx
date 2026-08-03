@@ -7,16 +7,22 @@ import { useUploadFiles } from '@/components/upload/useUploadFiles';
 // Whole-window drag-and-drop for the currently open folder. Mounted once at
 // the app shell so it works no matter where on the page the drop lands.
 export function GlobalDropzone() {
-  const params = useParams({ strict: false }) as { folderId?: string };
-  const parentId = params.folderId ?? null;
-  const { uploadFiles } = useUploadFiles(parentId);
+  const params = useParams({ strict: false }) as { folderId?: string; roomId?: string };
+  const parentId = params.folderId ?? params.roomId ?? null;
+  // useUploadFiles requires a real parent (only a room or folder can hold a
+  // file); the placeholder string is never exercised because the guards
+  // below keep the dropzone fully inert whenever parentId is null.
+  const { uploadFiles } = useUploadFiles(parentId ?? '');
 
-  // The file viewer has no folder to target: `folderId` isn't part of that
-  // route, so falling back to it would silently upload to the data room
-  // root with no indication of where the file went. Disable the dropzone
-  // outright instead of guessing a destination the user never chose.
+  // The file viewer and the rooms list have no room or folder to target:
+  // neither `folderId` nor `roomId` is part of those routes, so falling back
+  // would silently upload somewhere the user never chose, or fail outright
+  // against the fixed contract (a file can no longer sit at the top level).
+  // Disable the dropzone outright instead of guessing a destination.
   const location = useLocation();
   const isViewerRoute = location.pathname.startsWith('/file/');
+  const hasTarget = parentId !== null;
+  const isDisabled = isViewerRoute || !hasTarget;
 
   const [isDragActive, setIsDragActive] = useState(false);
   // The browser fires dragenter/dragleave on every child element the pointer
@@ -25,11 +31,12 @@ export function GlobalDropzone() {
   const dragDepthRef = useRef(0);
 
   useEffect(() => {
-    // No listeners attached at all while the viewer is open — the render
-    // below also gates on `isViewerRoute` directly, so a drag that was
-    // somehow already active when the route changed is hidden immediately
-    // rather than waiting on a setState here.
-    if (isViewerRoute) {
+    // No listeners attached at all while the viewer is open, or while there
+    // is no room/folder to upload into (the rooms list) — the render below
+    // also gates on `isDisabled` directly, so a drag that was somehow
+    // already active when the route changed is hidden immediately rather
+    // than waiting on a setState here.
+    if (isDisabled) {
       dragDepthRef.current = 0;
       return;
     }
@@ -94,9 +101,9 @@ export function GlobalDropzone() {
       window.removeEventListener('drop', onDrop);
       window.removeEventListener('blur', onWindowBlur);
     };
-  }, [uploadFiles, isViewerRoute]);
+  }, [uploadFiles, isDisabled]);
 
-  if (!isDragActive || isViewerRoute) return null;
+  if (!isDragActive || isDisabled) return null;
 
   return (
     <div

@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { useCreateFolder } from '@/lib/queries';
 
 interface CreateFolderDialogProps {
-  parentId: string | null;
+  parentId: string;
   trigger: ReactNode;
 }
 

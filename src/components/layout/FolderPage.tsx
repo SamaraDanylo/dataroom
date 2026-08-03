@@ -11,35 +11,38 @@ import { useDelayedLoading, useNode, usePath } from '@/lib/queries';
 import type { NodeRecord } from '@/lib/types';
 
 interface FolderPageProps {
-  // null renders the data room root; a string is a folder id from the /folder/$folderId route.
-  folderId: string | null;
+  // Id of the room or folder this route renders — both `/room/$roomId` and
+  // `/folder/$folderId` share this component, since a room and a folder are
+  // both just a node with children once you're inside them.
+  nodeId: string;
   // The `q` search param from the route. A blank/whitespace value is treated
   // as "no search" here too, so this is the single place that decides
   // whether the folder listing or search results are on screen.
   query?: string;
+  // Which route rendered this page, used only to pick the right wording for
+  // the loading/error/not-found states and to validate the fetched node is
+  // actually the kind of thing this route promised (a room id opened via
+  // /folder/$folderId, or vice versa, is a mismatch, not a valid page).
+  kind: 'room' | 'folder';
 }
 
-export function FolderPage({ folderId, query }: FolderPageProps) {
+export function FolderPage({ nodeId, query, kind }: FolderPageProps) {
   const trimmedQuery = (query ?? '').trim();
   const isSearching = trimmedQuery.length > 0;
-
-  if (folderId === null) {
-    return (
-      <PageContainer>
-        <PageToolbar path={[]} parentId={null} query={isSearching ? trimmedQuery : null} />
-        <div className="mt-6">
-          {isSearching ? <SearchResults query={trimmedQuery} /> : <NodeList parentId={null} />}
-        </div>
-      </PageContainer>
-    );
-  }
-
-  return <ExistingFolderPage folderId={folderId} query={isSearching ? trimmedQuery : null} />;
+  return <ExistingFolderPage nodeId={nodeId} query={isSearching ? trimmedQuery : null} kind={kind} />;
 }
 
-function ExistingFolderPage({ folderId, query }: { folderId: string; query: string | null }) {
-  const nodeQuery = useNode(folderId);
-  const pathQuery = usePath(folderId);
+function ExistingFolderPage({
+  nodeId,
+  query,
+  kind,
+}: {
+  nodeId: string;
+  query: string | null;
+  kind: 'room' | 'folder';
+}) {
+  const nodeQuery = useNode(nodeId);
+  const pathQuery = usePath(nodeId);
   const showSkeleton = useDelayedLoading(nodeQuery.isLoading);
 
   if (nodeQuery.isLoading) {
@@ -58,7 +61,7 @@ function ExistingFolderPage({ folderId, query }: { folderId: string; query: stri
     return (
       <PageContainer>
         <ErrorState
-          title="Could not load this folder"
+          title={kind === 'room' ? 'Could not load this room' : 'Could not load this folder'}
           message={
             nodeQuery.error instanceof Error ? nodeQuery.error.message : 'Something went wrong.'
           }
@@ -70,23 +73,38 @@ function ExistingFolderPage({ folderId, query }: { folderId: string; query: stri
   }
 
   const node = nodeQuery.data;
-  if (!node || node.type !== 'folder') {
+  if (!node || node.type !== kind) {
     return (
       <PageContainer>
-        <NotFoundState />
+        <NotFoundState
+          title={kind === 'room' ? 'Room not found' : 'Folder not found'}
+          description={
+            kind === 'room'
+              ? 'This room does not exist, or it may have been deleted.'
+              : 'This folder does not exist, or it may have been deleted.'
+          }
+        />
       </PageContainer>
     );
   }
 
   // The full ancestor chain arrives from a separate query; fall back to just the
-  // current folder so the breadcrumb has something to show while it is in flight.
+  // current node so the breadcrumb has something to show while it is in flight.
   const path: NodeRecord[] = pathQuery.data ?? [node];
+  // A room never nests inside another room and every folder's ancestor chain
+  // bottoms out at one, so the first entry of a fully-loaded path is always
+  // the room this node lives in — including when the node is itself the room.
+  const roomId = path[0]?.id ?? node.id;
 
   return (
     <PageContainer>
-      <PageToolbar path={path} parentId={folderId} query={query} />
+      <PageToolbar path={path} parentId={nodeId} query={query} />
       <div className="mt-6">
-        {query !== null ? <SearchResults query={query} /> : <NodeList parentId={folderId} />}
+        {query !== null ? (
+          <SearchResults query={query} roomId={roomId} />
+        ) : (
+          <NodeList parentId={nodeId} />
+        )}
       </div>
     </PageContainer>
   );
@@ -98,7 +116,7 @@ function PageToolbar({
   query,
 }: {
   path: NodeRecord[];
-  parentId: string | null;
+  parentId: string;
   // Non-null while a search is active. Search spans the whole data room, so
   // the browsed folder's breadcrumb trail would misstate the scope of what's
   // on screen — it's replaced by a label naming the query instead. Each

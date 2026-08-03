@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Download, ExternalLink, FileWarning, Loader2, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -7,30 +8,49 @@ import { ErrorState } from '@/components/layout/ErrorState';
 import { NotFoundState } from '@/components/layout/NotFoundState';
 import { Button } from '@/components/ui/button';
 import { triggerDownload } from '@/components/nodes/file-actions';
-import { useFileBlob, useNode } from '@/lib/queries';
+import { queryKeys, useFileBlob, useNode } from '@/lib/queries';
+import { getNode } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import type { NodeRecord } from '@/lib/types';
 
 interface FileViewerOverlayProps {
   fileId: string;
-  // Parent folder the file was opened from (the route's `from` search
-  // param). Used as the close destination while the node query is still
-  // resolving and the file's real parentId isn't known yet; null when the
-  // route was reached without that context (e.g. a bare URL or a refresh),
-  // in which case the data room root is the best available fallback.
+  // Id of the room or folder the file was opened from (the route's `from`
+  // search param). Used as the close destination while the node query is
+  // still resolving and the file's real parentId isn't known yet; null when
+  // the route was reached without that context (e.g. a bare URL or a
+  // refresh), in which case the rooms list is the best available fallback.
   fromFolderId: string | null;
 }
 
 // Route-driven overlay: open for as long as `/file/$fileId` is the matched
-// route, closing means navigating back to the file's containing folder.
+// route, closing means navigating back to the file's containing room or folder.
 export function FileViewerOverlay({ fileId, fromFolderId }: FileViewerOverlayProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const nodeQuery = useNode(fileId);
 
+  // A file can sit directly inside a room now, not only a folder, so
+  // `parentId` here may be either kind of id. Its route depends on which:
+  // `/room/$roomId` for a room, `/folder/$folderId` for a folder. The type
+  // isn't known from the id alone, so it's looked up (through the query
+  // cache — cheap and already warm in the common case of closing back to
+  // the room/folder the file was just opened from) before navigating.
+  const resolveCloseNavigation = async (parentId: string | null) => {
+    if (!parentId) {
+      return navigate({ to: '/' });
+    }
+    const parentNode = await queryClient.fetchQuery({
+      queryKey: queryKeys.node(parentId),
+      queryFn: async () => (await getNode(parentId)) ?? null,
+    });
+    return parentNode?.type === 'room'
+      ? navigate({ to: '/room/$roomId', params: { roomId: parentId } })
+      : navigate({ to: '/folder/$folderId', params: { folderId: parentId } });
+  };
+
   const close = (parentId: string | null) => {
-    const navigation = parentId
-      ? navigate({ to: '/folder/$folderId', params: { folderId: parentId } })
-      : navigate({ to: '/' });
+    const navigation = resolveCloseNavigation(parentId);
     // The route swap unmounts this overlay (and whatever was focused inside
     // it), so focus would otherwise fall back to <body>. Wait for the
     // navigation to actually settle before moving focus — doing it eagerly

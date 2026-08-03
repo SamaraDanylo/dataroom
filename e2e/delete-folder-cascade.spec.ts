@@ -4,6 +4,17 @@ test('deleting a folder with nested content removes it and its descendants', asy
   await page.goto('/');
   const main = page.locator('#main-content');
 
+  // The app now opens on the rooms list — there is nowhere to put a folder
+  // until a room exists, so create one first.
+  await page.getByRole('button', { name: 'New room' }).first().click();
+  await page.getByLabel('Room name').fill('Acme Deal');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(main.getByText('Acme Deal', { exact: true })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Open room Acme Deal', exact: true }).click();
+  await expect(page).toHaveURL(/\/room\//);
+  await expect(main.getByText('This folder is empty')).toBeVisible();
+
   // Build Parent Folder > Nested Sub.
   await page.getByRole('button', { name: 'New folder' }).first().click();
   await page.getByLabel('Folder name').fill('Parent Folder');

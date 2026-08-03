@@ -44,9 +44,11 @@ export function DeleteNodeDialog({ node, open, onOpenChange }: DeleteNodeDialogP
         <AlertDialogHeader>
           <AlertDialogTitle>Delete "{node.name}"?</AlertDialogTitle>
           <AlertDialogDescription>
-            {node.type === 'folder'
-              ? 'This permanently deletes this folder and everything inside it, including nested folders and files. This cannot be undone.'
-              : 'This permanently deletes this file. This cannot be undone.'}
+            {node.type === 'room'
+              ? 'This permanently deletes this room and everything inside it, including all folders and files. This cannot be undone.'
+              : node.type === 'folder'
+                ? 'This permanently deletes this folder and everything inside it, including nested folders and files. This cannot be undone.'
+                : 'This permanently deletes this file. This cannot be undone.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

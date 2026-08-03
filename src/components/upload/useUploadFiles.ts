@@ -7,7 +7,7 @@ import { useUploadFile } from '@/lib/queries';
 // Shared by the toolbar Upload button and the window-level drop overlay so
 // validation, progress and error reporting behave identically no matter how
 // the files arrived.
-export function useUploadFiles(parentId: string | null) {
+export function useUploadFiles(parentId: string) {
   const uploadFile = useUploadFile();
   const [pendingCount, setPendingCount] = useState(0);
 

@@ -11,9 +11,18 @@ import {
 import type { NodeRecord } from '@/lib/types';
 
 interface BreadcrumbsProps {
-  // Ancestor chain for the current folder, root-first, current folder last.
-  // Empty at the data room root.
+  // Ancestor chain for the current room or folder, root-first (a room, then
+  // its folders), current node last. Empty on the rooms list.
   path: NodeRecord[];
+}
+
+// A room never nests inside another room, so the only node in `path` that
+// can ever be a room is the first one — every ancestor after it, and every
+// current node that isn't itself a room, is a folder.
+function linkFor(node: NodeRecord) {
+  return node.type === 'room'
+    ? ({ to: '/room/$roomId', params: { roomId: node.id } } as const)
+    : ({ to: '/folder/$folderId', params: { folderId: node.id } } as const);
 }
 
 // Single separator glyph used in every position at every width — a folder
@@ -33,8 +42,8 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
   const ancestors = path.slice(0, -1);
   const current = path[path.length - 1];
   const atRoot = path.length === 0;
-  // The folder one level up: the last hidden/visible ancestor, or the data
-  // room root itself if the current folder is already top-level.
+  // The room or folder one level up: the last hidden/visible ancestor, or
+  // the rooms list itself if the current node is already a room.
   const parent = ancestors.length > 0 ? ancestors[ancestors.length - 1] : null;
 
   return (
@@ -42,7 +51,7 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
       {!atRoot && (
         <Button variant="ghost" size="icon" className="-ml-1.5 size-10 shrink-0 md:size-9" asChild>
           {parent ? (
-            <Link to="/folder/$folderId" params={{ folderId: parent.id }} aria-label="Up one level">
+            <Link {...linkFor(parent)} aria-label="Up one level">
               <ArrowUp className="size-4 md:size-5" strokeWidth={1.75} />
             </Link>
           ) : (
@@ -58,7 +67,7 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
         className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1 font-medium transition-colors"
       >
         <House className="size-4 shrink-0 md:size-5" strokeWidth={1.75} />
-        Data Room
+        Data Rooms
       </Link>
 
       {ancestors.length > 0 && (
@@ -80,7 +89,7 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
               <DropdownMenuContent align="start">
                 {ancestors.map((node) => (
                   <DropdownMenuItem key={node.id} asChild>
-                    <Link to="/folder/$folderId" params={{ folderId: node.id }}>
+                    <Link {...linkFor(node)}>
                       <span className="truncate">{node.name}</span>
                     </Link>
                   </DropdownMenuItem>
@@ -93,8 +102,7 @@ export function Breadcrumbs({ path }: BreadcrumbsProps) {
             <span key={node.id} className="hidden shrink-0 items-center gap-1 md:flex">
               <Separator />
               <Link
-                to="/folder/$folderId"
-                params={{ folderId: node.id }}
+                {...linkFor(node)}
                 className="text-muted-foreground hover:text-foreground max-w-40 truncate transition-colors"
                 title={node.name}
               >

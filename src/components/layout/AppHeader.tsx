@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { PanelLeft, Vault } from 'lucide-react';
 import { useState } from 'react';
 
@@ -16,6 +16,10 @@ export function AppHeader({ onOpenSidebar }: AppHeaderProps) {
   // must also hide the logo/title cluster and the theme toggle — siblings
   // SearchInput has no other way to reach.
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  // Search is scoped to a room; the rooms list has no room to scope to, so
+  // the field must not exist there at all rather than be present-and-broken.
+  const location = useLocation();
+  const showSearch = location.pathname !== '/';
 
   return (
     <header className="bg-background/80 border-border sticky top-0 z-20 border-b backdrop-blur">
@@ -43,7 +47,13 @@ export function AppHeader({ onOpenSidebar }: AppHeaderProps) {
           </span>
         </div>
 
-        <SearchInput mobileOpen={mobileSearchOpen} onMobileOpenChange={setMobileSearchOpen} />
+        {showSearch ? (
+          <SearchInput mobileOpen={mobileSearchOpen} onMobileOpenChange={setMobileSearchOpen} />
+        ) : (
+          // Keeps the theme toggle pinned to the right edge even with no
+          // search field to take up the space between it and the logo.
+          <div aria-hidden="true" className="min-w-0 flex-1" />
+        )}
 
         <div className={cn(mobileSearchOpen && 'hidden md:block')}>
           <ThemeToggle />

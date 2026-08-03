@@ -21,16 +21,18 @@ export function useOpenFile() {
   };
 }
 
-// Shared "activate this node" logic (navigate into a folder, open a file in
-// the viewer) so NodeRow's own clickable region and any extra click target
-// layered on top of it in a specific listing (e.g. the search result
-// locator line) resolve to the exact same action instead of two hand-kept
-// copies drifting apart.
+// Shared "activate this node" logic (navigate into a room or folder, open a
+// file in the viewer) so NodeRow's own clickable region and any extra click
+// target layered on top of it in a specific listing (e.g. the search result
+// locator line, or a row on the rooms list) resolve to the exact same action
+// instead of two hand-kept copies drifting apart.
 export function useActivateNode() {
   const navigate = useNavigate();
   const openFile = useOpenFile();
   return (node: NodeRecord) => {
-    if (node.type === 'folder') {
+    if (node.type === 'room') {
+      void navigate({ to: '/room/$roomId', params: { roomId: node.id } });
+    } else if (node.type === 'folder') {
       void navigate({ to: '/folder/$folderId', params: { folderId: node.id } });
     } else {
       openFile(node);

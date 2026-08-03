@@ -18,5 +18,5 @@ export const Route = createFileRoute('/folder/$folderId')({
 function RouteComponent() {
   const { folderId } = Route.useParams();
   const { q } = Route.useSearch();
-  return <FolderPage folderId={folderId} query={q} />;
+  return <FolderPage nodeId={folderId} query={q} kind="folder" />;
 }

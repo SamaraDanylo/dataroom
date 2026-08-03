@@ -12,14 +12,17 @@ interface SidebarProps {
 }
 
 export function Sidebar({ mobileOpen, onMobileOpenChange }: SidebarProps) {
-  const params = useParams({ strict: false }) as { folderId?: string };
-  const currentFolderId = params.folderId ?? null;
+  const params = useParams({ strict: false }) as { folderId?: string; roomId?: string };
+  // Whichever of the two id-bearing routes is active — ids are globally
+  // unique, so this single value is enough to match either a room row or a
+  // folder row further down the tree.
+  const currentId = params.folderId ?? params.roomId ?? null;
 
-  // Ancestors of the current folder are expanded by default, computed fresh
-  // from the route on every render (no effect needed). Explicit user toggles
-  // are tracked separately and take precedence, so a manual collapse sticks
-  // even as navigation continues.
-  const pathQuery = usePath(currentFolderId ?? undefined);
+  // Ancestors of the current room/folder are expanded by default, computed
+  // fresh from the route on every render (no effect needed). Explicit user
+  // toggles are tracked separately and take precedence, so a manual collapse
+  // sticks even as navigation continues.
+  const pathQuery = usePath(currentId ?? undefined);
   const ancestorIds = useMemo(
     () => new Set((pathQuery.data ?? []).map((node) => node.id)),
     [pathQuery.data],
@@ -40,7 +43,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: SidebarProps) {
     <>
       <aside className="bg-muted/40 border-border sticky top-16 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r md:block">
         <SidebarTree
-          currentFolderId={currentFolderId}
+          currentId={currentId}
           isExpanded={isExpanded}
           onToggle={toggle}
           isMobile={false}
@@ -58,7 +61,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: SidebarProps) {
           </SheetClose>
           <div className="bg-muted/40 flex-1 overflow-y-auto">
             <SidebarTree
-              currentFolderId={currentFolderId}
+              currentId={currentId}
               isExpanded={isExpanded}
               onToggle={toggle}
               isMobile

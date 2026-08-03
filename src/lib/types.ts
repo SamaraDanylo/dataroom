@@ -1,7 +1,7 @@
 export interface NodeRecord {
   id: string; // nanoid
-  parentId: string | null; // null = data room root
-  type: 'folder' | 'file';
+  parentId: string | null; // null = top level, which only rooms may occupy
+  type: 'room' | 'folder' | 'file';
   name: string;
   size?: number; // files only, bytes
   blobId?: string; // files only, key into blobs table

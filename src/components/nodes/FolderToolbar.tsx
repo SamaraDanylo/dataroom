@@ -5,7 +5,7 @@ import { UploadButton } from '@/components/upload/UploadButton';
 import { Button } from '@/components/ui/button';
 
 interface FolderToolbarProps {
-  parentId: string | null;
+  parentId: string;
 }
 
 export function FolderToolbar({ parentId }: FolderToolbarProps) {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import {
   createFolder,
+  createRoom,
   deleteNode,
   getFileBlob,
   getNode,
@@ -19,7 +20,7 @@ export const queryKeys = {
   node: (id: string) => ['node', id] as const,
   path: (id: string) => ['path', id] as const,
   blob: (blobId: string) => ['blob', blobId] as const,
-  search: (query: string) => ['search', query] as const,
+  search: (roomId: string, query: string) => ['search', roomId, query] as const,
 };
 
 // Every mutation invalidates this too, so search results (a whole-data-room
@@ -61,10 +62,21 @@ export function useFileBlob(blobId: string | undefined) {
   });
 }
 
+export function useCreateRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => createRoom(name),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.children(null) });
+      void queryClient.invalidateQueries({ queryKey: searchQueryKeyPrefix });
+    },
+  });
+}
+
 export function useCreateFolder() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ parentId, name }: { parentId: string | null; name: string }) =>
+    mutationFn: ({ parentId, name }: { parentId: string; name: string }) =>
       createFolder(parentId, name),
     onSuccess: (_node, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
@@ -76,7 +88,7 @@ export function useCreateFolder() {
 export function useUploadFile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ parentId, file }: { parentId: string | null; file: File }) =>
+    mutationFn: ({ parentId, file }: { parentId: string; file: File }) =>
       uploadFile(parentId, file),
     onSuccess: (_node, variables) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.children(variables.parentId) });
@@ -111,11 +123,11 @@ export function useDeleteNode() {
 
 // Disabled for a blank/whitespace query, matching searchNodes' own contract
 // so an empty search never issues a full-table-scan request.
-export function useSearchNodes(query: string) {
+export function useSearchNodes(query: string, roomId: string) {
   const trimmed = query.trim();
   return useQuery({
-    queryKey: queryKeys.search(trimmed),
-    queryFn: () => searchNodes(trimmed),
+    queryKey: queryKeys.search(roomId, trimmed),
+    queryFn: () => searchNodes(trimmed, roomId),
     enabled: trimmed.length > 0,
   });
 }

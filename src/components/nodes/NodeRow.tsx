@@ -1,4 +1,4 @@
-import { File, Folder } from 'lucide-react';
+import { File, Folder, Vault } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 
 import { useActivateNode } from '@/components/nodes/file-actions';
@@ -22,10 +22,16 @@ interface NodeRowProps {
 export function NodeRow({ node, ownsSurface = true, onMenuOpenChange }: NodeRowProps) {
   const activateNode = useActivateNode();
   const [menuOpen, setMenuOpenState] = useState(false);
+  const isRoom = node.type === 'room';
   const isFolder = node.type === 'folder';
-  const Icon = isFolder ? Folder : File;
-  const modified = formatModifiedDate(node.updatedAt);
-  const size = !isFolder && typeof node.size === 'number' ? formatFileSize(node.size) : null;
+  const isFile = node.type === 'file';
+  const Icon = isRoom ? Vault : isFolder ? Folder : File;
+  const typeLabel = isRoom ? 'Room' : isFolder ? 'Folder' : 'File';
+  // A room's own content never really gets "modified" the way a file's does
+  // (rename aside) — the rooms list shows when it was created rather than
+  // its rename timestamp.
+  const modified = formatModifiedDate(isRoom ? node.createdAt : node.updatedAt);
+  const size = isFile && typeof node.size === 'number' ? formatFileSize(node.size) : null;
 
   const setMenuOpen = (open: boolean) => {
     setMenuOpenState(open);
@@ -62,7 +68,7 @@ export function NodeRow({ node, ownsSurface = true, onMenuOpenChange }: NodeRowP
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Open ${isFolder ? 'folder' : 'file'} ${node.name}`}
+        aria-label={`Open ${isRoom ? 'room' : isFolder ? 'folder' : 'file'} ${node.name}`}
         onClick={activate}
         onKeyDown={handleKeyDown}
         className={cn(
@@ -82,7 +88,7 @@ export function NodeRow({ node, ownsSurface = true, onMenuOpenChange }: NodeRowP
         </div>
 
         <div className="hidden shrink-0 text-sm text-muted-foreground md:block md:w-20 md:text-base">
-          {isFolder ? 'Folder' : 'File'}
+          {typeLabel}
         </div>
         <div className="hidden shrink-0 truncate font-mono text-sm text-muted-foreground md:block md:w-36 md:text-base">
           {modified}

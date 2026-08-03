@@ -9,10 +9,12 @@ interface SearchResultsProps {
   // Trimmed, non-blank query — FolderPage only renders this component once
   // that holds, matching searchNodes' own "blank query, no scan" contract.
   query: string;
+  // The room this search is scoped to — search never spans across rooms.
+  roomId: string;
 }
 
-export function SearchResults({ query }: SearchResultsProps) {
-  const { data, isLoading, isError, error, refetch, isFetching } = useSearchNodes(query);
+export function SearchResults({ query, roomId }: SearchResultsProps) {
+  const { data, isLoading, isError, error, refetch, isFetching } = useSearchNodes(query, roomId);
   const showSkeleton = useDelayedLoading(isLoading);
 
   if (isLoading) {

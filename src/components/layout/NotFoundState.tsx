@@ -20,7 +20,7 @@ export function NotFoundState({
         <p className="text-muted-foreground text-sm md:text-base">{description}</p>
       </div>
       <Button asChild variant="secondary" className="mt-2">
-        <Link to="/">Back to root</Link>
+        <Link to="/">Back to Data Rooms</Link>
       </Button>
     </div>
   );

@@ -11,18 +11,21 @@ interface SearchInputProps {
   onMobileOpenChange: (open: boolean) => void;
 }
 
-// The query lives in the URL (the `q` search param on `/` and
+// The query lives in the URL (the `q` search param on `/room/$roomId` and
 // `/folder/$folderId`), never duplicated into a store. The header renders
 // above every route, so there is no single "from" to anchor a relative ('.')
 // navigate() to — passing a fixed `from` instead of the route actually
 // matched changes *where* the router resolves "." from, not just its type,
 // so it would silently redirect to that fixed route on every commit. Instead
-// this reads the current folderId (if any) and targets one of the two
-// search-enabled routes explicitly, keeping whichever folder the user is
-// browsing while only the `q` param changes.
+// this reads the current folderId/roomId (if any) and targets one of the two
+// search-enabled routes explicitly, keeping whichever room or folder the
+// user is browsing while only the `q` param changes.
 export function SearchInput({ mobileOpen, onMobileOpenChange }: SearchInputProps) {
   const navigate = useNavigate();
-  const { folderId } = useParams({ strict: false }) as { folderId?: string };
+  const { folderId, roomId } = useParams({ strict: false }) as {
+    folderId?: string;
+    roomId?: string;
+  };
   const search = useSearch({ strict: false }) as { q?: string };
   const urlQuery = search.q ?? '';
 
@@ -38,11 +41,20 @@ export function SearchInput({ mobileOpen, onMobileOpenChange }: SearchInputProps
           search: (prev) => ({ ...prev, q }),
           replace,
         });
+      } else if (roomId) {
+        void navigate({
+          to: '/room/$roomId',
+          params: { roomId },
+          search: (prev) => ({ ...prev, q }),
+          replace,
+        });
       } else {
-        void navigate({ to: '/', search: (prev) => ({ ...prev, q }), replace });
+        // Unreachable in practice: AppHeader never mounts this component on
+        // the rooms list, the only route with neither param.
+        void navigate({ to: '/', replace });
       }
     },
-    [folderId, navigate],
+    [folderId, roomId, navigate],
   );
 
   // Reflect external changes (back/forward, a shared URL loaded cold, the

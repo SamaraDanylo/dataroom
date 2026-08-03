@@ -1,6 +1,6 @@
 # Data Room MVP
 
-A virtual data room for due diligence: nested folders, PDF upload and in-browser viewing, full CRUD, persisted locally. Built as a static SPA with the backend mocked at the storage layer, so the UI is ready to point at a real API without changes.
+Virtual data rooms for due diligence: one room per deal, each holding nested folders and PDF documents, with full CRUD throughout and everything persisted locally. Built as a static SPA with the backend mocked at the storage layer, so the UI is ready to point at a real API without changes.
 
 Hosted: https://dataroom-opal-eta.vercel.app/
 
@@ -32,7 +32,12 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 - **IndexedDB behind a typed storage module**, accessed only via TanStack Query hooks — state survives reloads and the app behaves like a real client-server app (loading/invalidation), not an in-memory demo.
 - **Folder id in the URL.** Back/forward, refresh, and shareable folder links all work — core to how a data room is actually used.
 - **Name collisions handled per context.** Uploads auto-suffix (`report (1).pdf`); renames into a taken name are rejected with a message — uniqueness is case-insensitive per folder, reused across folders.
-- **Search matches names only, no content indexing.** Case-insensitive substring scan, query kept as a URL param for shareability. Content search is a different feature (text extraction, inverted index, staleness) — out of scope by design, not by time.
+- **Search matches names only, no content indexing.** Case-insensitive substring scan scoped to the open room, query kept as a URL param for shareability. Content search is a different feature (text extraction, inverted index, staleness) — out of scope by design, not by time.
+
+- **Rooms are nodes, not a second table.** A room is a node with `type: 'room'` and a null parent; folders and files nest inside it exactly as before.
+  - _Why:_ the assignment asks for creating data rooms in the plural, and real VDR products give each deal its own room. Modelling it as another node costs no new table, no new index, and reuses rename, cascade delete and `getPath` unchanged.
+  - _What stops it being a folder with a different name:_ two invariants enforced in storage, not the UI — only rooms may sit at the top level, and rooms never nest. `createRoom` takes no parent, so nesting one is not expressible; `createFolder` and `uploadFile` reject a null parent.
+  - _Consequence:_ search is scoped to a room. Returning another deal's documents in the same result list is the thing a data room exists to prevent.
 
 ## Edge cases
 
@@ -55,6 +60,9 @@ React 18, TypeScript (strict), Vite, TanStack Router and Query, Tailwind CSS, sh
 | Search with no matches                         | Empty state worded distinctly from the empty-folder state                                         | Manual                                              |
 | Blank or whitespace-only search                | Returns nothing rather than every node; the folder view stays                                     | Unit test                                           |
 | Search result in another folder                | Each row shows its parent path; the breadcrumb is replaced so results never read as folder-scoped | Manual                                              |
+| Matching name in a different room              | Not returned — search is scoped to the open room, and a room is never its own result              | Unit test                                           |
+| Folder or file created outside a room          | Rejected by storage: only rooms may sit at the top level, and rooms never nest                    | Unit test                                           |
+| Delete a room                                  | Confirm dialog warns it removes everything inside; cascade leaves no orphan nodes or blobs        | Unit test                                           |
 
 ## AI workflow
 

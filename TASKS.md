@@ -226,7 +226,7 @@ document name roughly 90 characters long and containing no spaces.
   `DialogContent` is a grid, so one unbreakable string sets the track width.
 - The mobile viewer fix from task 11 is confirmed working on the device.
 
-## [ ] 13 — Data rooms: model and storage (implementer)
+## [x] 13 — Data rooms: model and storage (implementer)
 
 Requirements.md asks for creating data rooms in the plural. A single implicit
 root satisfied that only by leaning on the intro's "the Data Room is the
@@ -249,7 +249,7 @@ Files: `src/lib/types.ts`, `src/lib/storage.ts`, `src/lib/storage.test.ts`,
   cascade delete of a room leaving no orphan nodes or blobs, and search
   returning nothing from a sibling room.
 
-## [ ] 14 — Data rooms: UI (implementer)
+## [x] 14 — Data rooms: UI (implementer)
 
 Depends on 13. See the DESIGN.md "Rooms list" section and the revised Sidebar
 and breadcrumb rules.
@@ -265,3 +265,9 @@ and breadcrumb rules.
   there is no room to scope to.
 - The Playwright specs start at the rooms list now, so all three need a room
   created first.
+
+Both landed in one commit: task 13 alone leaves three UI call sites failing
+typecheck, and committing a tree that does not compile breaks the definition of
+done. Task 14 also fixed sidebar ordering, which had never sorted since task 2b
+— `NodeList` sorted, the tree did not, and with one demo room nobody saw it. The
+comparator now lives in `src/lib/sortNodes.ts` so the two cannot drift again.

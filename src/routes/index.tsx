@@ -1,21 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { FolderPage } from '@/components/layout/FolderPage';
-
-interface FolderSearch {
-  // The active search query, shareable and reload-safe because it lives in
-  // the URL rather than a store. Absent or blank means "show this folder".
-  q?: string;
-}
+import { RoomsListPage } from '@/components/rooms/RoomsListPage';
 
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): FolderSearch => ({
-    q: typeof search.q === 'string' ? search.q : undefined,
-  }),
-  component: RouteComponent,
+  component: RoomsListPage,
 });
-
-function RouteComponent() {
-  const { q } = Route.useSearch();
-  return <FolderPage folderId={null} query={q} />;
-}

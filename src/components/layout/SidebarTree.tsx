@@ -1,13 +1,17 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Folder, FolderOpen, House } from 'lucide-react';
+import { ChevronRight, Folder, FolderOpen, House, Vault } from 'lucide-react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { useChildren, useDelayedLoading } from '@/lib/queries';
+import { sortNodes } from '@/lib/sortNodes';
 import type { NodeRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface SidebarTreeProps {
-  currentFolderId: string | null;
+  // Id of the currently open room or folder, from whichever route is active.
+  // Ids are globally unique, so one value matches at most one row no matter
+  // its depth or whether that row is a room or a folder.
+  currentId: string | null;
   isExpanded: (id: string) => boolean;
   onToggle: (id: string) => void;
   isMobile: boolean;
@@ -24,36 +28,30 @@ const idleRowClasses = 'text-foreground hover:bg-muted';
 const linkClasses =
   'flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg py-1 pl-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export function SidebarTree({
-  currentFolderId,
-  isExpanded,
-  onToggle,
-  isMobile,
-  onNavigate,
-}: SidebarTreeProps) {
+export function SidebarTree({ currentId, isExpanded, onToggle, isMobile, onNavigate }: SidebarTreeProps) {
   return (
-    <nav aria-label="Folders" className="flex flex-col px-2 py-2">
+    <nav aria-label="Data rooms" className="flex flex-col px-2 py-2">
       <div
         className={cn(
           rowBase,
           isMobile ? 'min-h-10' : 'min-h-8 md:min-h-10',
-          currentFolderId === null ? currentRowClasses : idleRowClasses,
+          currentId === null ? currentRowClasses : idleRowClasses,
         )}
         style={{ paddingLeft: rowIndent }}
       >
         <span className="size-6 shrink-0" aria-hidden="true" />
-        <Link to="/" onClick={onNavigate} className={linkClasses} title="Data Room">
+        <Link to="/" onClick={onNavigate} className={linkClasses} title="Data Rooms">
           <House
-            className={cn('size-4 shrink-0', currentFolderId === null && 'text-primary')}
+            className={cn('size-4 shrink-0', currentId === null && 'text-primary')}
             strokeWidth={1.75}
           />
-          <span className="truncate">Data Room</span>
+          <span className="truncate">Data Rooms</span>
         </Link>
       </div>
-      <FolderChildren
+      <NodeChildren
         parentId={null}
         depth={1}
-        currentFolderId={currentFolderId}
+        currentId={currentId}
         isExpanded={isExpanded}
         onToggle={onToggle}
         isMobile={isMobile}
@@ -63,25 +61,29 @@ export function SidebarTree({
   );
 }
 
-interface FolderChildrenProps {
+interface NodeChildrenProps {
   parentId: string | null;
   depth: number;
-  currentFolderId: string | null;
+  currentId: string | null;
   isExpanded: (id: string) => boolean;
   onToggle: (id: string) => void;
   isMobile: boolean;
   onNavigate?: () => void;
 }
 
-function FolderChildren({
+// Renders one level of the tree: rooms directly under the "Data Rooms" row
+// (`parentId === null`, the only place a room ever lives), or the folders
+// nested inside a room/folder everywhere else. Files never appear here — the
+// sidebar is a navigation tree, not a listing.
+function NodeChildren({
   parentId,
   depth,
-  currentFolderId,
+  currentId,
   isExpanded,
   onToggle,
   isMobile,
   onNavigate,
-}: FolderChildrenProps) {
+}: NodeChildrenProps) {
   const childrenQuery = useChildren(parentId);
   const showSkeleton = useDelayedLoading(childrenQuery.isLoading);
 
@@ -96,26 +98,27 @@ function FolderChildren({
     ) : null;
   }
 
-  // A failed lookup degrades to "no subfolders here" instead of surfacing a
-  // raw error inside the tree; the folder itself remains reachable elsewhere.
+  // A failed lookup degrades to "no children here" instead of surfacing a
+  // raw error inside the tree; the room/folder itself remains reachable elsewhere.
   if (childrenQuery.isError) {
     return null;
   }
 
-  const folders = (childrenQuery.data ?? []).filter(
-    (node): node is NodeRecord => node.type === 'folder',
+  const wantedType = parentId === null ? 'room' : 'folder';
+  const nodes = sortNodes(
+    (childrenQuery.data ?? []).filter((node): node is NodeRecord => node.type === wantedType),
   );
 
-  if (folders.length === 0) return null;
+  if (nodes.length === 0) return null;
 
   return (
     <>
-      {folders.map((folder) => (
-        <FolderRow
-          key={folder.id}
-          node={folder}
+      {nodes.map((node) => (
+        <TreeRow
+          key={node.id}
+          node={node}
           depth={depth}
-          currentFolderId={currentFolderId}
+          currentId={currentId}
           isExpanded={isExpanded}
           onToggle={onToggle}
           isMobile={isMobile}
@@ -126,25 +129,17 @@ function FolderChildren({
   );
 }
 
-interface FolderRowProps {
+interface TreeRowProps {
   node: NodeRecord;
   depth: number;
-  currentFolderId: string | null;
+  currentId: string | null;
   isExpanded: (id: string) => boolean;
   onToggle: (id: string) => void;
   isMobile: boolean;
   onNavigate?: () => void;
 }
 
-function FolderRow({
-  node,
-  depth,
-  currentFolderId,
-  isExpanded,
-  onToggle,
-  isMobile,
-  onNavigate,
-}: FolderRowProps) {
+function TreeRow({ node, depth, currentId, isExpanded, onToggle, isMobile, onNavigate }: TreeRowProps) {
   // Every rendered row queries its own children (cached by TanStack Query) so
   // it both knows whether to show the expand chevron and has the data ready
   // to render nested rows the moment it is expanded.
@@ -152,8 +147,11 @@ function FolderRow({
   const isChecking = childrenQuery.isLoading;
   const hasChildren = (childrenQuery.data ?? []).some((child) => child.type === 'folder');
   const expanded = isExpanded(node.id);
-  const isCurrent = currentFolderId === node.id;
-  const FolderIcon = expanded ? FolderOpen : Folder;
+  const isCurrent = currentId === node.id;
+  const isRoom = node.type === 'room';
+  // Rooms are distinguished from folders by icon alone (Vault vs Folder), no
+  // second colour or badge. Rooms have no open/closed variant, unlike folders.
+  const Icon = isRoom ? Vault : expanded ? FolderOpen : Folder;
 
   return (
     <div>
@@ -185,25 +183,35 @@ function FolderRow({
         ) : (
           <span className="size-6 shrink-0" aria-hidden="true" />
         )}
-        <Link
-          to="/folder/$folderId"
-          params={{ folderId: node.id }}
-          onClick={onNavigate}
-          className={linkClasses}
-          title={node.name}
-        >
-          <FolderIcon
-            className={cn('size-4 shrink-0', isCurrent && 'text-primary')}
-            strokeWidth={1.75}
-          />
-          <span className="truncate">{node.name}</span>
-        </Link>
+        {isRoom ? (
+          <Link
+            to="/room/$roomId"
+            params={{ roomId: node.id }}
+            onClick={onNavigate}
+            className={linkClasses}
+            title={node.name}
+          >
+            <Icon className={cn('size-4 shrink-0', isCurrent && 'text-primary')} strokeWidth={1.75} />
+            <span className="truncate">{node.name}</span>
+          </Link>
+        ) : (
+          <Link
+            to="/folder/$folderId"
+            params={{ folderId: node.id }}
+            onClick={onNavigate}
+            className={linkClasses}
+            title={node.name}
+          >
+            <Icon className={cn('size-4 shrink-0', isCurrent && 'text-primary')} strokeWidth={1.75} />
+            <span className="truncate">{node.name}</span>
+          </Link>
+        )}
       </div>
       {expanded && hasChildren && (
-        <FolderChildren
+        <NodeChildren
           parentId={node.id}
           depth={depth + 1}
-          currentFolderId={currentFolderId}
+          currentId={currentId}
           isExpanded={isExpanded}
           onToggle={onToggle}
           isMobile={isMobile}

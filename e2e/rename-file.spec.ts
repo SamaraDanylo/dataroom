@@ -4,7 +4,17 @@ import { expect, test } from './fixtures';
 test('renaming a file updates its name in the listing', async ({ page }) => {
   await page.goto('/');
   const main = page.locator('#main-content');
-  // See create-upload-view.spec.ts: wait for the root's own first fetch to
+
+  // The app now opens on the rooms list — there is nowhere to put a file
+  // until a room exists, so create one first.
+  await page.getByRole('button', { name: 'New room' }).first().click();
+  await page.getByLabel('Room name').fill('Acme Deal');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(main.getByText('Acme Deal', { exact: true })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Open room Acme Deal', exact: true }).click();
+  await expect(page).toHaveURL(/\/room\//);
+  // See create-upload-view.spec.ts: wait for the room's own first fetch to
   // settle before uploading, so that fetch can't race the post-upload
   // refetch for the same query key.
   await expect(main.getByText('This folder is empty')).toBeVisible();

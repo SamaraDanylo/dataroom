@@ -50,15 +50,17 @@ function ParentLocation({
   parentId: string | null;
   onActivate: () => void;
 }) {
-  // Disabled (not undefined-guarded away entirely) when the result is
-  // already at the data room root, since there is no ancestor chain to fetch.
+  // A search result is always a file or folder inside a room's subtree
+  // (searchNodes never returns the room itself), so its parentId is never
+  // null in practice — a room is the only node type that can have a null
+  // parentId. The null branch below is a defensive fallback, not a real path.
   const pathQuery = usePath(parentId ?? undefined);
-  // Called unconditionally ahead of the root early-return below to satisfy
+  // Called unconditionally ahead of the null early-return below to satisfy
   // the rules of hooks; isLoading is already false for a disabled query.
   const showSkeleton = useDelayedLoading(pathQuery.isLoading);
 
   if (parentId === null) {
-    return <LocationLine label="Data Room" onActivate={onActivate} />;
+    return <LocationLine label="Data Rooms" onActivate={onActivate} />;
   }
 
   if (pathQuery.isLoading) {
@@ -69,9 +71,13 @@ function ParentLocation({
     ) : null;
   }
 
+  // The chain returned here ends with the parent itself (root-first), and
+  // starts with the room — search is scoped to one room, so naming it here
+  // (rather than a generic "Data Room" prefix) is what actually orients the
+  // user, the same way the folders after it do.
   const ancestors = pathQuery.data ?? [];
-  const label = ['Data Room', ...ancestors.map((node) => node.name)].join(' / ');
-  return <LocationLine label={label} onActivate={onActivate} />;
+  const label = ancestors.map((node) => node.name).join(' / ');
+  return <LocationLine label={label || 'this room'} onActivate={onActivate} />;
 }
 
 function LocationLine({ label, onActivate }: { label: string; onActivate: () => void }) {

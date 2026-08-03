@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid';
 import { db, type DbNodeRecord } from './db';
 import type { NodeRecord } from './types';
 
-// Contract fixed in CLAUDE.md. Implemented in task 1; signatures never change.
+// Contract fixed in CLAUDE.md; changes only there, then here, by human decision.
 
 export class InvalidNameError extends Error {
   constructor(message = 'Name cannot be empty') {
@@ -22,6 +22,16 @@ export class NodeNotFoundError extends Error {
   constructor(id: string) {
     super(`Node "${id}" not found`);
     this.name = 'NodeNotFoundError';
+  }
+}
+
+// Enforces the two room invariants: only a room may sit at the top level
+// (createFolder/uploadFile reject a null parent), and rooms never nest
+// (createRoom takes no parentId at all, so this error never fires there).
+export class InvalidParentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidParentError';
   }
 }
 
@@ -60,7 +70,29 @@ async function findByParentAndName(
   return siblings.find((n) => n.name.toLowerCase() === lowerName);
 }
 
-export async function createFolder(parentId: string | null, name: string): Promise<NodeRecord> {
+export async function createRoom(name: string): Promise<NodeRecord> {
+  const validName = assertValidName(name);
+  const existing = await findByParentAndName(null, validName);
+  if (existing) {
+    throw new DuplicateNameError(validName);
+  }
+  const now = Date.now();
+  const node: NodeRecord = {
+    id: nanoid(),
+    parentId: null,
+    type: 'room',
+    name: validName,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.nodes.add({ ...node, parentId: toDbParentId(null) });
+  return node;
+}
+
+export async function createFolder(parentId: string, name: string): Promise<NodeRecord> {
+  if (!parentId) {
+    throw new InvalidParentError('A folder must be created inside a room, not at the top level');
+  }
   const validName = assertValidName(name);
   const existing = await findByParentAndName(parentId, validName);
   if (existing) {
@@ -102,7 +134,10 @@ async function resolveUploadName(parentId: string | null, name: string): Promise
   return candidate;
 }
 
-export async function uploadFile(parentId: string | null, file: File): Promise<NodeRecord> {
+export async function uploadFile(parentId: string, file: File): Promise<NodeRecord> {
+  if (!parentId) {
+    throw new InvalidParentError('A file must be uploaded inside a room, not at the top level');
+  }
   const name = await resolveUploadName(parentId, file.name);
   const now = Date.now();
   const blobId = nanoid();
@@ -196,16 +231,50 @@ export async function getFileBlob(blobId: string): Promise<Blob | undefined> {
 }
 
 // A blank or whitespace-only query returns no results rather than every node
-// in the data room — the UI never renders a full table scan by accident. This
-// is an in-memory scan over the whole `nodes` table (no index backs it), so
+// in the room — the UI never renders a full table scan by accident. This is
+// an in-memory scan over the whole `nodes` table (no index backs it), so
 // every row must go through `fromDbNode` here: skipping that would leak the
 // `__root__` sentinel into a result's `parentId`, since a full-table scan
 // does not pass through `listChildren`'s translation.
-export async function searchNodes(query: string): Promise<NodeRecord[]> {
+//
+// Subtree membership (is this node inside roomId?) is computed with one
+// parentId -> children map built from the same full-table scan, then a
+// breadth-first walk from the room over that map. Each node is visited once,
+// so this is O(n) total. Walking each node's own ancestor chain instead
+// (repeated `getPath`-style lookups) would cost O(depth) per node and
+// degrade toward O(n^2) on a deep, wide tree.
+export async function searchNodes(query: string, roomId: string): Promise<NodeRecord[]> {
   const needle = query.trim().toLowerCase();
   if (!needle) {
     return [];
   }
   const all = await db.nodes.toArray();
-  return all.filter((node) => node.name.toLowerCase().includes(needle)).map(fromDbNode);
+
+  const childrenByParent = new Map<string, DbNodeRecord[]>();
+  for (const node of all) {
+    const siblings = childrenByParent.get(node.parentId);
+    if (siblings) {
+      siblings.push(node);
+    } else {
+      childrenByParent.set(node.parentId, [node]);
+    }
+  }
+
+  // Starts from the room's own children, so the room node itself is never
+  // added to the set and can never appear in the results.
+  const subtreeIds = new Set<string>();
+  let frontier = childrenByParent.get(roomId) ?? [];
+  while (frontier.length > 0) {
+    const next: DbNodeRecord[] = [];
+    for (const node of frontier) {
+      subtreeIds.add(node.id);
+      const children = childrenByParent.get(node.id);
+      if (children) next.push(...children);
+    }
+    frontier = next;
+  }
+
+  return all
+    .filter((node) => subtreeIds.has(node.id) && node.name.toLowerCase().includes(needle))
+    .map(fromDbNode);
 }

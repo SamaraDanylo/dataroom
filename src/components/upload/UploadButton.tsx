@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 interface UploadButtonProps {
-  parentId: string | null;
+  parentId: string;
   variant?: 'default' | 'outline' | 'secondary' | 'ghost';
   className?: string;
   label?: string;

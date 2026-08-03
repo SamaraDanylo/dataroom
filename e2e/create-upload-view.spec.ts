@@ -5,7 +5,19 @@ test('create a folder, open it, upload a PDF, and see it in the viewer', async (
   await page.goto('/');
   const main = page.locator('#main-content');
 
-  // The root's empty state and the toolbar each render their own "New
+  // The app now opens on the rooms list — there is nowhere to put a folder
+  // until a room exists, so create one first.
+  await page.getByRole('button', { name: 'New room' }).first().click();
+  const roomNameInput = page.getByLabel('Room name');
+  await roomNameInput.fill('Acme Deal');
+  await roomNameInput.press('Enter');
+  await expect(main.getByText('Acme Deal', { exact: true })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Open room Acme Deal', exact: true }).click();
+  await expect(page).toHaveURL(/\/room\//);
+  await expect(main.getByText('This folder is empty')).toBeVisible();
+
+  // The room's own empty state and the toolbar each render their own "New
   // folder" trigger, so scope to the first — both open the same dialog.
   await page.getByRole('button', { name: 'New folder' }).first().click();
   const folderNameInput = page.getByLabel('Folder name');
