@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Download, ExternalLink, FileWarning, Loader2, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { ErrorState } from '@/components/layout/ErrorState';
 import { NotFoundState } from '@/components/layout/NotFoundState';
@@ -94,6 +94,31 @@ export function FileViewerOverlay({ fileId, fromFolderId }: FileViewerOverlayPro
 function FileViewer({ node, onClose }: { node: NodeRecord; onClose: () => void }) {
   const blobQuery = useFileBlob(node.blobId);
   const objectUrl = useObjectUrl(blobQuery.data ?? null);
+  const isDesktopViewer = useIsDesktopViewer();
+  const [isDownloading, setIsDownloading] = useState(false);
+  // Mirrors isDownloading synchronously: state updates only commit on the
+  // next render, so two clicks arriving before that render (a fast repeat
+  // tap, or a held Enter/Space key) would both still read the old `false`
+  // from the closure. The ref is read-and-set in the same tick, so the
+  // second activation is rejected regardless of render timing.
+  const isDownloadingRef = useRef(false);
+
+  // Guards against repeat activation of the (synchronous) download click:
+  // disable and spin for a short, deliberate window so a second tap in the
+  // gap before the browser's own download UI reacts is a no-op rather than a
+  // second file, and re-enable unconditionally afterwards.
+  const handleDownload = async (url: string) => {
+    if (isDownloadingRef.current) return;
+    isDownloadingRef.current = true;
+    setIsDownloading(true);
+    try {
+      triggerDownload(url, node.name);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    } finally {
+      isDownloadingRef.current = false;
+      setIsDownloading(false);
+    }
+  };
 
   const headerActions = objectUrl ? (
     <>
@@ -101,10 +126,15 @@ function FileViewer({ node, onClose }: { node: NodeRecord; onClose: () => void }
         variant="ghost"
         size="icon"
         className="size-10 md:size-9"
-        onClick={() => triggerDownload(objectUrl, node.name)}
+        onClick={() => void handleDownload(objectUrl)}
+        disabled={isDownloading}
         aria-label={`Download ${node.name}`}
       >
-        <Download className="size-5" strokeWidth={1.75} />
+        {isDownloading ? (
+          <Loader2 className="size-5 animate-spin" strokeWidth={1.75} />
+        ) : (
+          <Download className="size-5" strokeWidth={1.75} />
+        )}
       </Button>
       <Button variant="ghost" size="icon" className="size-10 md:size-9" asChild>
         <a
@@ -149,30 +179,81 @@ function FileViewer({ node, onClose }: { node: NodeRecord; onClose: () => void }
           text="This file's data could not be found. It may have been corrupted or removed."
         />
       )}
-      {objectUrl && (
-        <div className="flex h-full flex-col">
-          <iframe src={objectUrl} title={node.name} className="min-h-0 w-full flex-1 border-0" />
-          {/* Mobile browsers render embedded PDFs inconsistently, so always
-              offer explicit fallback controls alongside the iframe there. */}
-          <div className="flex items-center justify-center gap-2 border-t border-border p-3 md:hidden">
-            <Button
-              variant="outline"
-              className="h-10"
-              onClick={() => triggerDownload(objectUrl, node.name)}
-            >
-              <Download className="size-4" strokeWidth={1.75} />
-              Download
-            </Button>
-            <Button variant="outline" className="h-10" asChild>
-              <a href={objectUrl} target="_blank" rel="noreferrer">
-                <ExternalLink className="size-4" strokeWidth={1.75} />
-                Open in new tab
-              </a>
-            </Button>
-          </div>
-        </div>
+      {objectUrl && isDesktopViewer && (
+        <iframe src={objectUrl} title={node.name} className="h-full w-full border-0" />
+      )}
+      {objectUrl && !isDesktopViewer && (
+        <MobilePreviewUnavailable
+          name={node.name}
+          objectUrl={objectUrl}
+          isDownloading={isDownloading}
+          onDownload={() => void handleDownload(objectUrl)}
+        />
       )}
     </ViewerDialog>
+  );
+}
+
+// Chrome for Android cannot fill an iframe pointed at a blob URL: it falls
+// back to its own placeholder, a dead "Open" button showing the blob UUID
+// instead of the filename. That reads as our broken control, so below the
+// desktop breakpoint the iframe must not exist in the DOM at all rather than
+// be attempted and hidden — a CSS-hidden iframe still loads its src.
+function MobilePreviewUnavailable({
+  name,
+  objectUrl,
+  isDownloading,
+  onDownload,
+}: {
+  name: string;
+  objectUrl: string;
+  isDownloading: boolean;
+  onDownload: () => void;
+}) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+      <FileWarning className="size-10 text-muted-foreground md:size-12" strokeWidth={1.75} />
+      <div className="space-y-1">
+        <h2 className="text-lg font-medium md:text-xl">Preview not available on this device</h2>
+        <p className="max-w-xs text-sm text-muted-foreground md:text-base" title={name}>
+          {name}
+        </p>
+      </div>
+      <div className="flex items-center justify-center gap-2">
+        <Button variant="outline" className="h-10" onClick={onDownload} disabled={isDownloading}>
+          {isDownloading ? (
+            <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+          ) : (
+            <Download className="size-4" strokeWidth={1.75} />
+          )}
+          Download
+        </Button>
+        <Button variant="outline" className="h-10" asChild>
+          <a href={objectUrl} target="_blank" rel="noreferrer">
+            <ExternalLink className="size-4" strokeWidth={1.75} />
+            Open in new tab
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Mirrors Tailwind's `md:` breakpoint (768px), which every other responsive
+// class in this file already keys off. A JS-driven check is required here
+// (not a CSS hidden class) because the iframe itself must not be created
+// below this width — see MobilePreviewUnavailable above.
+const DESKTOP_VIEWER_QUERY = '(min-width: 768px)';
+
+function useIsDesktopViewer(): boolean {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const mql = window.matchMedia(DESKTOP_VIEWER_QUERY);
+      mql.addEventListener('change', onStoreChange);
+      return () => mql.removeEventListener('change', onStoreChange);
+    },
+    () => window.matchMedia(DESKTOP_VIEWER_QUERY).matches,
+    () => false,
   );
 }
 

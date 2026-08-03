@@ -199,3 +199,17 @@ Added after the backlog closed, prompted by the human.
   00:00:01, seconds apart but different days, which an elapsed-time
   implementation would get wrong. Fake timers keep the tests from passing today
   and failing tomorrow.
+
+## [x] 11 — Mobile viewer and download guards (implementer)
+
+Found by the human on a Pixel 8 against the deployed site.
+
+- The mobile viewer renders an iframe that Chrome for Android cannot fill, so it
+  shows Chrome's own placeholder: a dead blue "Open" button and the blob UUID
+  where the filename should be. DESIGN.md's mobile viewer rule has been changed
+  accordingly — no iframe on mobile, an explicit unavailable-preview panel
+  instead.
+- The download control has no in-flight guard. Ten taps produced ten
+  downloaded files. It is also slow enough on a real device that the user has
+  time to tap repeatedly, which is exactly why the guard is needed rather than
+  optional.

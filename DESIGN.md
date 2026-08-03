@@ -118,7 +118,7 @@ While a search is active, the page beneath the header belongs to the results, no
 - The root crumb is a house icon (lucide `House`, 16px base / 20px from `md:`, stroke 1.75) with the label "Data Room" — it must read as a clickable link to the data room root, never as plain text. The root node carries that one name everywhere it appears (breadcrumb and sidebar); it is never called "Root" in one place and "Data Room" in another.
 - Dialogs: full-width bottom-sheet feel on mobile, centered modal from `md:`.
 - Touch targets at least 40px.
-- PDF viewer on mobile: keep the iframe attempt, but always show a "Download" / "Open in new tab" fallback since mobile browsers render embedded PDFs inconsistently.
+- PDF viewer on mobile: do not render the iframe at all. Show an explicit "preview is not available here" panel naming the file, with "Download" and "Open in new tab" as the actions. Verified on Chrome for Android: an iframe over a blob URL renders Chrome's own placeholder with a dead "Open" button and the blob UUID in place of the filename — a broken control we did not write and cannot style. Attempting the embed and falling back is worse than not attempting it. Desktop keeps the iframe.
 
 ## Hard don'ts
 

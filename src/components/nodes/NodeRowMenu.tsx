@@ -1,5 +1,5 @@
-import { Download, MoreVertical, Pencil, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Download, Loader2, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -26,13 +26,28 @@ interface NodeRowMenuProps {
 export function NodeRowMenu({ node, onMenuOpenChange }: NodeRowMenuProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  // Mirrors isDownloading synchronously so the guard below doesn't depend on
+  // a render having committed yet — state alone can still read stale inside
+  // the same tick (e.g. two selects arriving before React re-renders).
+  const isDownloadingRef = useRef(false);
   const downloadNodeFile = useDownloadNodeFile();
 
+  // Guards against repeat activation: this state lives on the row (not the
+  // menu, which Radix unmounts/remounts on every open), so a user who
+  // reopens the menu and taps Download again while the first download is
+  // still in flight sees it disabled rather than firing a second one.
   const handleDownload = async () => {
+    if (isDownloadingRef.current) return;
+    isDownloadingRef.current = true;
+    setIsDownloading(true);
     try {
       await downloadNodeFile(node);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not download file');
+    } finally {
+      isDownloadingRef.current = false;
+      setIsDownloading(false);
     }
   };
 
@@ -51,8 +66,16 @@ export function NodeRowMenu({ node, onMenuOpenChange }: NodeRowMenuProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {node.type === 'file' && (
-            <DropdownMenuItem onSelect={() => void handleDownload()}>
-              <Download className="size-4" strokeWidth={1.75} />
+            <DropdownMenuItem
+              onSelect={() => void handleDownload()}
+              disabled={isDownloading}
+              aria-label={isDownloading ? `Downloading ${node.name}` : undefined}
+            >
+              {isDownloading ? (
+                <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Download className="size-4" strokeWidth={1.75} />
+              )}
               Download
             </DropdownMenuItem>
           )}
