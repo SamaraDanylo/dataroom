@@ -32,7 +32,7 @@ export function AppHeader({ onOpenSidebar }: AppHeaderProps) {
             className="flex min-w-0 shrink items-center gap-2 text-lg font-semibold md:text-xl"
           >
             <Vault className="text-primary size-5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">Data Room</span>
+            <span className="truncate">Data Rooms</span>
           </Link>
           <span className="border-border flex shrink-0 items-center border-l pl-3 md:hidden">
             <Button
