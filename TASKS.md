@@ -213,3 +213,15 @@ Found by the human on a Pixel 8 against the deployed site.
   downloaded files. It is also slow enough on a real device that the user has
   time to tap repeatedly, which is exactly why the guard is needed rather than
   optional.
+
+## [x] 12 — Long names overflow dialogs on mobile (implementer)
+
+Found by the human on a Pixel 8 against the deployed site, with a real
+document name roughly 90 characters long and containing no spaces.
+
+- The rename and delete dialogs widen past the viewport, pushing their title,
+  body text, input and buttons off the right edge and giving the page a
+  horizontal scrollbar. `DialogTitle`, `DialogDescription` and their
+  alert-dialog equivalents have no wrapping or `min-w-0` constraint, and
+  `DialogContent` is a grid, so one unbreakable string sets the track width.
+- The mobile viewer fix from task 11 is confirmed working on the device.

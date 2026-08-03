@@ -215,7 +215,7 @@ function MobilePreviewUnavailable({
       <FileWarning className="size-10 text-muted-foreground md:size-12" strokeWidth={1.75} />
       <div className="space-y-1">
         <h2 className="text-lg font-medium md:text-xl">Preview not available on this device</h2>
-        <p className="max-w-xs text-sm text-muted-foreground md:text-base" title={name}>
+        <p className="wrap-anywhere max-w-xs text-sm text-muted-foreground md:text-base" title={name}>
           {name}
         </p>
       </div>

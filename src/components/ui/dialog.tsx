@@ -53,7 +53,13 @@ const DialogContent = React.forwardRef<
         data-slot="dialog-content"
         className={cn(
           // Shared: fixed overlay panel, fades in/out at every breakpoint.
-          'fixed z-50 grid max-h-[85vh] w-full gap-4 overflow-y-auto border border-border bg-background p-6 shadow-lg duration-200 outline-none',
+          // A grid's default track sizing derives a minimum from its item's
+          // content (min-width: auto), so one unbreakable filename would
+          // stretch the track — and this box with it — past the viewport.
+          // [&>*]:min-w-0 overrides that on every direct child regardless of
+          // whether a dialog wraps its content in a form or passes header
+          // and footer straight through.
+          'fixed z-50 grid max-h-[85vh] w-full gap-4 overflow-y-auto border border-border bg-background p-6 shadow-lg duration-200 outline-none [&>*]:min-w-0',
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
           // Mobile: full-width bottom sheet flush to the screen edge, top corners only.
           'max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:rounded-t-xl max-md:rounded-b-none',
@@ -119,7 +125,10 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      // wrap-anywhere: break-words alone won't break a single unbroken
+      // token (a real filename has no spaces to wrap at); a name here is
+      // shown in full, not truncated, so it must wrap mid-word instead.
+      className={cn('wrap-anywhere text-lg leading-none font-semibold', className)}
       {...props}
     />
   );
@@ -132,7 +141,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-sm text-muted-foreground', className)}
+      className={cn('wrap-anywhere text-sm text-muted-foreground', className)}
       {...props}
     />
   );
