@@ -225,3 +225,43 @@ document name roughly 90 characters long and containing no spaces.
   alert-dialog equivalents have no wrapping or `min-w-0` constraint, and
   `DialogContent` is a grid, so one unbreakable string sets the track width.
 - The mobile viewer fix from task 11 is confirmed working on the device.
+
+## [ ] 13 — Data rooms: model and storage (implementer)
+
+Requirements.md asks for creating data rooms in the plural. A single implicit
+root satisfied that only by leaning on the intro's "the Data Room is the
+top-level folder or drive" and ignoring the technical bullet. Decided with the
+human: add a real room level. See CLAUDE.md for the revised type and contract —
+this is the one approved change to `NodeRecord`.
+
+Files: `src/lib/types.ts`, `src/lib/storage.ts`, `src/lib/storage.test.ts`,
+`src/lib/queries.ts`.
+
+- `type` gains `'room'`. Two invariants, enforced in storage, not just in the UI:
+  only a room may have a `null` parent, and rooms never nest.
+- `createRoom(name)` added; `createFolder` and `uploadFile` reject a `null`
+  parent. `renameNode`, `deleteNode` and `getPath` treat a room as an ordinary
+  node — cascade delete already removes a whole room correctly.
+- `searchNodes(query, roomId)` is scoped to that room's subtree, and never
+  returns the room itself. A room is the boundary around one deal; results from
+  another deal are what a data room exists to prevent.
+- Tests: the two invariants rejected at the storage layer, room name uniqueness,
+  cascade delete of a room leaving no orphan nodes or blobs, and search
+  returning nothing from a sibling room.
+
+## [ ] 14 — Data rooms: UI (implementer)
+
+Depends on 13. See the DESIGN.md "Rooms list" section and the revised Sidebar
+and breadcrumb rules.
+
+- `/` becomes the rooms list; `/room/$roomId` opens a room. Folder URLs stay
+  `/folder/$folderId` — ids are globally unique and `getPath` yields the room,
+  so no nested route params.
+- Rooms list reuses the contents view components; create/rename/delete rooms;
+  empty state for no rooms; no Upload or New folder there.
+- Sidebar top level lists rooms under a "Data Rooms" row; breadcrumbs start at
+  "Data Rooms", then the room.
+- Search scopes to the current room and is unavailable on the rooms list, where
+  there is no room to scope to.
+- The Playwright specs start at the rooms list now, so all three need a room
+  created first.

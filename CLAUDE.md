@@ -28,8 +28,8 @@ Flat node table; hierarchy via `parentId`. Binary data lives in a separate table
 // src/lib/types.ts — fixed contract, do not change without escalating
 export interface NodeRecord {
   id: string; // nanoid
-  parentId: string | null; // null = data room root
-  type: 'folder' | 'file';
+  parentId: string | null; // null = top level, which only rooms may occupy
+  type: 'room' | 'folder' | 'file';
   name: string;
   size?: number; // files only, bytes
   blobId?: string; // files only, key into blobs table
@@ -37,6 +37,13 @@ export interface NodeRecord {
   updatedAt: number;
 }
 ```
+
+Rooms were added at task 13, the one approved change to this type. Requirements.md asks for creating data rooms in the plural, and a single implicit root satisfied that only by reading the intro's "the Data Room is the top-level folder or drive" and ignoring the technical bullet. Two invariants keep a room from being a folder with a different label, and the storage layer enforces both:
+
+- Only a room may sit at the top level. `createFolder` and `uploadFile` reject a `null` parent.
+- Rooms never nest. `createRoom` always creates at the top level; a room cannot be created inside anything.
+
+A room is otherwise an ordinary node: rename, delete-with-cascade and `getPath` all treat it like any other row.
 
 Dexie tables: `nodes` (index: `parentId`) and `blobs` (`{ id, data: Blob }`). No `[parentId+name]` compound index — uniqueness is case-insensitive, which an exact-match index cannot answer; sibling names are compared in memory (decision confirmed by the human at task 1 review).
 
@@ -46,18 +53,21 @@ Name uniqueness: enforced per `(parentId, name)`, case-insensitive comparison, o
 
 ```ts
 // src/lib/storage.ts — signatures are fixed
-createFolder(parentId: string | null, name: string): Promise<NodeRecord>
-uploadFile(parentId: string | null, file: File): Promise<NodeRecord>   // auto-suffix " (1)" on name collision
+createRoom(name: string): Promise<NodeRecord>                          // always top level; rooms never nest
+createFolder(parentId: string, name: string): Promise<NodeRecord>      // rejects a null parent: only rooms sit at top level
+uploadFile(parentId: string, file: File): Promise<NodeRecord>          // auto-suffix " (1)" on name collision; rejects a null parent
 renameNode(id: string, name: string): Promise<void>                    // rejects on duplicate within parent
 deleteNode(id: string): Promise<void>                                  // cascades to all descendants and their blobs, single transaction
 listChildren(parentId: string | null): Promise<NodeRecord[]>
 getNode(id: string): Promise<NodeRecord | undefined>
 getPath(id: string): Promise<NodeRecord[]>                             // root-first chain, for breadcrumbs
 getFileBlob(blobId: string): Promise<Blob | undefined>
-searchNodes(query: string): Promise<NodeRecord[]>                      // name match, case-insensitive, substring, whole data room
+searchNodes(query: string, roomId: string): Promise<NodeRecord[]>      // name match, case-insensitive, substring, within one room
 ```
 
-`searchNodes` was added for task 8 and is the one approved addition to this contract. It is an in-memory filter over all nodes — no new indexes. IndexedDB cannot index `null`, so root-level rows carry a `'__root__'` sentinel in `parentId` on disk; a full-table scan bypasses the usual read boundary, so `searchNodes` must translate it back to `null` like every other read. The sentinel never leaves the storage module.
+`searchNodes` was added for task 8. It is an in-memory filter over all nodes — no new indexes. IndexedDB cannot index `null`, so top-level rows carry a `'__root__'` sentinel in `parentId` on disk; a full-table scan bypasses the usual read boundary, so `searchNodes` must translate it back to `null` like every other read. The sentinel never leaves the storage module.
+
+At task 13 it gained a `roomId` and is scoped to that room's subtree. A room is the boundary around one deal, and returning documents from another deal in the same result list is the thing a data room exists to prevent. The room itself is never a result — you cannot navigate to a room from inside it.
 
 UI never talks to Dexie directly — only through this module, wrapped in TanStack Query hooks.
 

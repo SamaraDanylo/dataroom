@@ -76,7 +76,8 @@ Two contexts, two geometries. The colors are the same; only the shape differs.
 A left sidebar holds the folder tree. It is navigation only — the tree is its entire content. No settings, no filters, no placeholder entries: nothing appears there until it works.
 
 - Surface: `bg-muted/40` with `border-r border-border`. Width `w-64`, fixed; the content area takes the remaining width and stays full-bleed per the responsive rules.
-- Structure: a root row labelled "Data Room" (lucide `House`), then nested folders. Each level indents by 16px; folders that contain no subfolders show no expand chevron, so the control is never a dud.
+- Structure: a top row labelled "Data Rooms" (lucide `House`) linking to the rooms list, then the rooms themselves (lucide `Vault`, the same mark as the app logo), then folders nested inside each room. Each level indents by 16px; a room or folder containing no subfolders shows no expand chevron, so the control is never a dud.
+- Rooms are visually distinct from folders by icon alone — `Vault` against `Folder`. No second colour, no badge. A room that looked like a folder would be a folder.
 - Icons at 16px, stroke 1.75: `ChevronRight` for the expand toggle (rotated 90° when open), `Folder` / `FolderOpen` for the node itself.
 - Rows: `rounded-lg`, `text-sm md:text-base`, min height 32px on mobile and 40px from `md:` (the mobile drawer also uses 40px for touch), name truncated with the full name in `title`.
 - Current folder: the sidebar pill from "Selection and active states" — `rounded-lg`, `accent` background, `accent-foreground` text at weight 600, folder icon in `primary`, no left border. The tree container carries `px-2` so pills inset from both sidebar edges.
@@ -115,7 +116,15 @@ While a search is active, the page beneath the header belongs to the results, no
 - Header height: `h-14` base, `h-16` from `md:`.
 - File table becomes a list on mobile: name on top, metadata below, overflow menu on the right.
 - Breadcrumbs collapse to "… / current" on narrow screens.
-- The root crumb is a house icon (lucide `House`, 16px base / 20px from `md:`, stroke 1.75) with the label "Data Room" — it must read as a clickable link to the data room root, never as plain text. The root node carries that one name everywhere it appears (breadcrumb and sidebar); it is never called "Root" in one place and "Data Room" in another.
+- The root crumb is a house icon (lucide `House`, 16px base / 20px from `md:`, stroke 1.75) with the label "Data Rooms", linking to the rooms list. The room is the crumb after it, then folders. The root crumb must read as a clickable link, never as plain text, and carries that one name everywhere it appears (breadcrumb and sidebar) — never "Root" in one place and "Data Rooms" in another.
+
+## Rooms list
+
+The entry screen is the list of data rooms, not a folder. It reuses the contents view's row and table components rather than a parallel implementation — a room row shows name and created date, with the same overflow menu for rename and delete.
+
+- Room deletion warns that it removes everything in the room, in the same wording shape as folder deletion. It is the most destructive action in the app and must not read as lighter than deleting a folder.
+- Empty state: no rooms yet, with a create action. Worded for someone who has never seen the app, since it is the first thing a new visitor sees.
+- Upload and New folder do not appear here. There is nowhere to put a file until a room exists, and a control that cannot work must not be shown.
 - Dialogs: full-width bottom-sheet feel on mobile, centered modal from `md:`.
 - Touch targets at least 40px.
 - Nothing may make the page scroll horizontally. File names are user data and arrive long and unbroken — no spaces, no hyphens — so anywhere a name is displayed in full rather than truncated, it must wrap mid-word rather than widen its container. Dialogs are the trap: their content is a grid, and a grid item's default `min-width: auto` lets one unbreakable string push the whole dialog past the viewport, taking its buttons off-screen with it. Rows truncate with the full name in `title`; dialogs wrap.
